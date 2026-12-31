@@ -99,201 +99,375 @@ pub fn generate_static_field(default_variant: Ident) -> TokenStream {
     }
 }
 
-fn expand_l10n_with(
+fn expand_l10n_arms(
     key: KeyPath,
     make_arm: impl FnMut(&Ident, &str) -> TokenStream,
-) -> TokenStream {
+) -> Result<Vec<TokenStream>, TokenStream> {
     if let Some(err) = ensure_nonempty_lit(&key.lit, "l10n key") {
-        return err;
+        return Err(err);
     }
     let span = key.span();
     let base_value = key.base_value();
     let path = key.path();
-    match build_l10n_arms(&path, &base_value, make_arm) {
-        Ok(translations) => expand_match_expr(translations),
-        Err(message) => compile_error_at(span, &message),
+    build_l10n_arms(&path, &base_value, make_arm)
+        .map_err(|message| compile_error_at(span, &message))
+}
+
+fn expand_f16n_arms(
+    key: KeyPath,
+    args: &Punctuated<Expr, Token![,]>,
+    make_arm: impl FnMut(&Ident, &LitStr, &[&Expr]) -> TokenStream,
+) -> Result<Vec<TokenStream>, TokenStream> {
+    if let Some(err) = ensure_nonempty_lit(&key.lit, "f16n format string") {
+        return Err(err);
+    }
+    let span = key.span();
+    let base_value = key.base_value();
+    let path = key.path();
+    build_f16n_arms(&path, &base_value, span, args, make_arm)
+        .map_err(|message| compile_error_at(span, &message))
+}
+
+fn expand_l10n_with(
+    key: KeyPath,
+    lang: Option<Expr>,
+    make_arm: impl FnMut(&Ident, &str) -> TokenStream,
+) -> TokenStream {
+    match expand_l10n_arms(key, make_arm) {
+        Ok(arms) => expand_match_expr(arms, lang),
+        Err(err) => err,
+    }
+}
+
+fn expand_l10n_panic_with(
+    key: KeyPath,
+    lang: Expr,
+    make_arm: impl FnMut(&Ident, &str) -> TokenStream,
+) -> TokenStream {
+    match expand_l10n_arms(key, make_arm) {
+        Ok(arms) => expand_panic_match_expr(arms, lang),
+        Err(err) => err,
     }
 }
 
 fn expand_f16n_with(
     key: KeyPath,
+    lang: Option<Expr>,
     args: &Punctuated<Expr, Token![,]>,
     make_arm: impl FnMut(&Ident, &LitStr, &[&Expr]) -> TokenStream,
 ) -> TokenStream {
-    if let Some(err) = ensure_nonempty_lit(&key.lit, "f16n format string") {
-        return err;
-    }
-    let span = key.span();
-    let base_value = key.base_value();
-    let path = key.path();
-    match build_f16n_arms(&path, &base_value, span, args, make_arm) {
-        Ok(translations) => expand_match_expr(translations),
-        Err(message) => compile_error_at(span, &message),
+    match expand_f16n_arms(key, args, make_arm) {
+        Ok(arms) => expand_match_expr(arms, lang),
+        Err(err) => err,
     }
 }
 
-pub fn expand_l10n_expr(input: L10nInput) -> TokenStream {
+fn expand_f16n_panic_with(
+    key: KeyPath,
+    lang: Expr,
+    args: &Punctuated<Expr, Token![,]>,
+    make_arm: impl FnMut(&Ident, &LitStr, &[&Expr]) -> TokenStream,
+) -> TokenStream {
+    match expand_f16n_arms(key, args, make_arm) {
+        Ok(arms) => expand_panic_match_expr(arms, lang),
+        Err(err) => err,
+    }
+}
+
+pub fn expand_l10n_expr(input: L10nInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
-    expand_l10n_with(input.key, |lang, translation| {
+    expand_l10n_with(input.key, lang, |lang_ident, translation| {
         quote! {
-            #path::#lang => #translation
+            #path::#lang_ident => #translation
         }
     })
 }
 
-pub fn expand_l10n_args_expr(input: L10nInput) -> TokenStream {
+pub fn expand_l10n_args_expr(input: L10nInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
-    expand_l10n_with(input.key, |lang, translation| {
+    expand_l10n_with(input.key, lang, |lang_ident, translation| {
         quote! {
-            #path::#lang => ::std::format_args!(#translation)
+            #path::#lang_ident => ::std::format_args!(#translation)
         }
     })
 }
 
-pub fn expand_l10n_print_stmt(input: L10nInput, printer: TokenStream) -> TokenStream {
+pub fn expand_l10n_print_stmt(
+    input: L10nInput,
+    printer: TokenStream,
+    lang: Option<Expr>,
+) -> TokenStream {
     let path = &*ENUMCLASSPATH;
-    expand_l10n_with(input.key, move |lang, translation| {
+    expand_l10n_with(input.key, lang, move |lang_ident, translation| {
         quote! {
-            #path::#lang => { #printer(#translation); }
+            #path::#lang_ident => { #printer(#translation); }
         }
     })
 }
 
-pub fn expand_l10n_write_stmt(input: WriteL10nInput, writer: TokenStream) -> TokenStream {
+pub fn expand_l10n_write_stmt(
+    input: WriteL10nInput,
+    writer: TokenStream,
+    lang: Option<Expr>,
+) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let target = input.target;
-    expand_l10n_with(input.key, move |lang, translation| {
+    expand_l10n_with(input.key, lang, move |lang_ident, translation| {
         quote! {
-            #path::#lang => { let _ = #writer(#target, #translation); }
+            #path::#lang_ident => { let _ = #writer(#target, #translation); }
         }
     })
 }
 
-pub fn expand_l10n_panic_stmt(input: L10nInput) -> TokenStream {
+pub fn expand_l10n_panic_stmt(input: L10nInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
-    expand_l10n_with(input.key, |lang, translation| {
-        quote! {
-            #path::#lang => ::std::panic!(#translation)
-        }
-    })
+    match lang {
+        None => expand_l10n_with(input.key, None, |lang_ident, translation| {
+            quote! {
+                #path::#lang_ident => ::std::panic!(#translation)
+            }
+        }),
+        Some(lang) => expand_l10n_panic_with(input.key, lang, |lang_ident, translation| {
+            quote! {
+                #path::#lang_ident => ::std::panic!(#translation)
+            }
+        }),
+    }
 }
 
-pub fn expand_l10n_assert_stmt(input: L10nAssertInput) -> TokenStream {
+pub fn expand_l10n_assert_stmt(input: L10nAssertInput, lang: Option<Expr>) -> TokenStream {
     let cond = input.cond;
-    let message = expand_l10n_expr(L10nInput { key: input.key });
-    quote! {
-        ::std::assert!(#cond, "{}", #message);
+    match lang {
+        None => {
+            let message = expand_l10n_expr(L10nInput { key: input.key }, None);
+            quote! {
+                ::std::assert!(#cond, "{}", #message);
+            }
+        }
+        Some(lang) => {
+            let path = &*ENUMCLASSPATH;
+            expand_l10n_with(input.key, Some(lang), move |lang_ident, translation| {
+                quote! {
+                    #path::#lang_ident => { ::std::assert!(#cond, "{}", #translation); }
+                }
+            })
+        }
     }
 }
 
 pub fn expand_l10n_assert_cmp_stmt(
     input: L10nAssertCmpInput,
     assert_macro: TokenStream,
+    lang: Option<Expr>,
 ) -> TokenStream {
     let left = input.left;
     let right = input.right;
-    let message = expand_l10n_expr(L10nInput { key: input.key });
-    quote! {
-        #assert_macro(#left, #right, "{}", #message);
+    match lang {
+        None => {
+            let message = expand_l10n_expr(L10nInput { key: input.key }, None);
+            quote! {
+                #assert_macro(#left, #right, "{}", #message);
+            }
+        }
+        Some(lang) => {
+            let path = &*ENUMCLASSPATH;
+            expand_l10n_with(input.key, Some(lang), move |lang_ident, translation| {
+                quote! {
+                    #path::#lang_ident => { #assert_macro(#left, #right, "{}", #translation); }
+                }
+            })
+        }
     }
 }
 
-pub fn expand_l10n_debug_assert_stmt(input: L10nAssertInput) -> TokenStream {
+pub fn expand_l10n_debug_assert_stmt(input: L10nAssertInput, lang: Option<Expr>) -> TokenStream {
     let cond = input.cond;
-    let message = expand_l10n_expr(L10nInput { key: input.key });
-    quote! {
-        ::std::debug_assert!(#cond, "{}", #message);
+    match lang {
+        None => {
+            let message = expand_l10n_expr(L10nInput { key: input.key }, None);
+            quote! {
+                ::std::debug_assert!(#cond, "{}", #message);
+            }
+        }
+        Some(lang) => {
+            let path = &*ENUMCLASSPATH;
+            expand_l10n_with(input.key, Some(lang), move |lang_ident, translation| {
+                quote! {
+                    #path::#lang_ident => { ::std::debug_assert!(#cond, "{}", #translation); }
+                }
+            })
+        }
     }
 }
 
-pub fn expand_f16n_expr(input: F16nInput) -> TokenStream {
+pub fn expand_f16n_expr(input: F16nInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let args = input.args;
-    expand_f16n_with(input.key, &args, |lang, translation, args| {
+    expand_f16n_with(input.key, lang, &args, |lang_ident, translation, args| {
         quote! {
-            #path::#lang => format!(#translation, #(#args),*)
+            #path::#lang_ident => format!(#translation, #(#args),*)
         }
     })
 }
 
-pub fn expand_f16n_args_expr(input: F16nInput) -> TokenStream {
-    expand_f16n_expr(input)
+pub fn expand_f16n_args_expr(input: F16nInput, lang: Option<Expr>) -> TokenStream {
+    expand_f16n_expr(input, lang)
 }
 
-pub fn expand_f16n_print_stmt(input: F16nInput, printer: TokenStream) -> TokenStream {
+pub fn expand_f16n_print_stmt(
+    input: F16nInput,
+    printer: TokenStream,
+    lang: Option<Expr>,
+) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            #path::#lang => { #printer(#translation, #(#args),*); }
-        }
-    })
+    expand_f16n_with(
+        input.key,
+        lang,
+        &args,
+        move |lang_ident, translation, args| {
+            quote! {
+                #path::#lang_ident => { #printer(#translation, #(#args),*); }
+            }
+        },
+    )
 }
 
-pub fn expand_f16n_write_stmt(input: WriteF16nInput, writer: TokenStream) -> TokenStream {
+pub fn expand_f16n_write_stmt(
+    input: WriteF16nInput,
+    writer: TokenStream,
+    lang: Option<Expr>,
+) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let target = input.target;
     let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            #path::#lang => { let _ = #writer(#target, #translation, #(#args),*); }
-        }
-    })
+    expand_f16n_with(
+        input.key,
+        lang,
+        &args,
+        move |lang_ident, translation, args| {
+            quote! {
+                #path::#lang_ident => { let _ = #writer(#target, #translation, #(#args),*); }
+            }
+        },
+    )
 }
 
-pub fn expand_f16n_panic_stmt(input: F16nInput) -> TokenStream {
+pub fn expand_f16n_panic_stmt(input: F16nInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let args = input.args;
-    expand_f16n_with(input.key, &args, |lang, translation, args| {
-        quote! {
-            #path::#lang => ::std::panic!(#translation, #(#args),*)
+    match lang {
+        None => expand_f16n_with(input.key, None, &args, |lang_ident, translation, args| {
+            quote! {
+                #path::#lang_ident => ::std::panic!(#translation, #(#args),*)
+            }
+        }),
+        Some(lang) => {
+            expand_f16n_panic_with(input.key, lang, &args, |lang_ident, translation, args| {
+                quote! {
+                    #path::#lang_ident => ::std::panic!(#translation, #(#args),*)
+                }
+            })
         }
-    })
+    }
 }
 
-pub fn expand_f16n_assert_stmt(input: F16nAssertInput) -> TokenStream {
+pub fn expand_f16n_assert_stmt(input: F16nAssertInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let cond = input.cond;
     let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            #path::#lang => { ::std::assert!(#cond, #translation, #(#args),*); }
-        }
-    })
+    expand_f16n_with(
+        input.key,
+        lang,
+        &args,
+        move |lang_ident, translation, args| {
+            quote! {
+                #path::#lang_ident => { ::std::assert!(#cond, #translation, #(#args),*); }
+            }
+        },
+    )
 }
 
 pub fn expand_f16n_assert_cmp_stmt(
     input: F16nAssertCmpInput,
     assert_macro: TokenStream,
+    lang: Option<Expr>,
 ) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let left = input.left;
     let right = input.right;
     let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            #path::#lang => { #assert_macro(#left, #right, #translation, #(#args),*); }
-        }
-    })
+    expand_f16n_with(
+        input.key,
+        lang,
+        &args,
+        move |lang_ident, translation, args| {
+            quote! {
+                #path::#lang_ident => { #assert_macro(#left, #right, #translation, #(#args),*); }
+            }
+        },
+    )
 }
 
-pub fn expand_f16n_debug_assert_stmt(input: F16nAssertInput) -> TokenStream {
+pub fn expand_f16n_debug_assert_stmt(input: F16nAssertInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let cond = input.cond;
     let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            #path::#lang => { ::std::debug_assert!(#cond, #translation, #(#args),*); }
-        }
-    })
+    expand_f16n_with(
+        input.key,
+        lang,
+        &args,
+        move |lang_ident, translation, args| {
+            quote! {
+                #path::#lang_ident => { ::std::debug_assert!(#cond, #translation, #(#args),*); }
+            }
+        },
+    )
 }
 
-fn expand_match_expr(translations: Vec<TokenStream>) -> TokenStream {
+fn expand_match_expr(arms: Vec<TokenStream>, lang: Option<Expr>) -> TokenStream {
+    let path = &*ENUMCLASSPATH;
+    match lang {
+        None => expand_global_match(arms),
+        Some(lang) => {
+            quote! {
+                {
+                    let lang_value = &(#lang);
+                    let lang_name: &str = ::std::convert::AsRef::<str>::as_ref(lang_value);
+                    match <#path as ::std::convert::TryFrom<&str>>::try_from(lang_name) {
+                        ::std::result::Result::Ok(lang) => ::std::result::Result::Ok(match lang {
+                            #(#arms,)*
+                        }),
+                        ::std::result::Result::Err(err) => ::std::result::Result::Err(err),
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn expand_panic_match_expr(arms: Vec<TokenStream>, lang: Expr) -> TokenStream {
+    let path = &*ENUMCLASSPATH;
+    quote! {
+        {
+            let lang_value = &(#lang);
+            let lang_name: &str = ::std::convert::AsRef::<str>::as_ref(lang_value);
+            match <#path as ::std::convert::TryFrom<&str>>::try_from(lang_name) {
+                ::std::result::Result::Ok(lang) => match lang {
+                    #(#arms,)*
+                },
+                ::std::result::Result::Err(err) => ::std::result::Result::Err::<(), &'static str>(err),
+            }
+        }
+    }
+}
+
+fn expand_global_match(arms: Vec<TokenStream>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let static_ = &*STATICPATH;
     quote! {
         match #path::from_u8(#static_.load(::std::sync::atomic::Ordering::Relaxed)) {
-            #(#translations,)*
+            #(#arms,)*
         }
     }
 }

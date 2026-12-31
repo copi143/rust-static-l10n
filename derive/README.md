@@ -44,6 +44,11 @@ containing the base-language text, optionally preceded by namespace segments,
 for example `l10n!(greeting."Hello, world!")` or
 `f16n!(ui.button."Open {}.", 3)`.
 
+Every message macro also has an `_in` variant that takes the language as its
+first argument instead of using the current language, for example
+`l10n_in!(lang, "text")` or `f16n_in!(lang, "fmt: {}", arg)`. See
+[Explicit Language Variants](#explicit-language-variants).
+
 ## Usage
 
 Add metadata to your crate `Cargo.toml` (this is read at compile time):
@@ -87,6 +92,36 @@ let formatted = static_l10n::f16n!(greeting."Hello, {}!", "Rust");
 static_l10n::l10n_println!(greeting."Hello, world!");
 ```
 
+## Explicit Language Variants
+
+Every message macro has an `_in` variant that takes the language as its first
+argument instead of reading the current language. The language can be any
+`AsRef<str>` expression (for example `&str` or `String`). These macros do not
+modify the current language and return `Result<_, &'static str>`; an
+unsupported language returns `Err("unsupported language")` without panicking.
+
+```rust
+static_l10n::l10n_in!("es", "Hello, world!"); // Result<&'static str, &'static str>
+static_l10n::f16n_in!("es", "Hello, {}!", "Rust"); // Result<String, &'static str>
+static_l10n::l10n_args_in!("es", "Hello, world!"); // Result<std::fmt::Arguments<'_>, &'static str>
+static_l10n::f16n_args_in!("es", "Hello, {}!", "Rust"); // Result<String, &'static str>
+static_l10n::l10n_println_in!("es", "Hello, world!"); // Result<(), &'static str>
+static_l10n::l10n_write_in!("es", &mut buf, "Hello, world!"); // Result<(), &'static str>
+static_l10n::l10n_assert_eq_in!("es", 2 + 2, 4, "Hello, world!"); // Result<(), &'static str>
+```
+
+The `_in` variants are: `l10n_in!`, `f16n_in!`, `l10n_args_in!`, `f16n_args_in!`,
+`l10n_print_in!`, `l10n_println_in!`, `l10n_eprint_in!`, `l10n_eprintln_in!`,
+`l10n_write_in!`, `l10n_writeln_in!`, `l10n_panic_in!`, `l10n_assert_in!`,
+`l10n_assert_eq_in!`, `l10n_assert_ne_in!`, `l10n_debug_assert_in!`,
+`l10n_debug_assert_eq_in!`, `l10n_debug_assert_ne_in!`, and the corresponding
+`f16n_*_in!` variants.
+
+For statement macros (`print`, `write`, `assert`, `panic`), an unsupported
+language returns `Err` without performing the side effect. `l10n_panic_in!` and
+`f16n_panic_in!` panic with the localized message when the language is valid and
+return `Err` when it is not.
+
 ## Message Paths and Fallback
 
 - `"Hello, world!"` is a single-segment path; `greeting."Hello, world!"` adds a namespace; `ui.button."Open"` nests namespaces.
@@ -102,6 +137,7 @@ static_l10n::l10n_println!(greeting."Hello, world!");
 - `lang!("xx")` switches the current language for subsequent lookups. The language name is validated against `langs` at compile time.
 - `try_lang!(expr)` switches the language from a runtime string; unsupported names return an error and leave the current language unchanged.
 - `l10n!` looks up a message path and returns the localized `&'static str`.
+- `l10n_in!` and the other `_in` variants resolve the language from their first argument at runtime and return `Result<_, &'static str>` instead of using the global language.
 - `f16n!` looks up a format string and returns a `String` built with `format!`.
 - `l10n_args!` returns `std::fmt::Arguments` for zero-allocation formatting (use with `write!`, `format!`, etc.).
 - `f16n_args!` returns a formatted `String`; a runtime-selected format string cannot be stored as `std::fmt::Arguments`.

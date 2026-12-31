@@ -95,6 +95,115 @@ mod tests {
     }
 
     #[test]
+    fn explicit_lang_macros() {
+        assert_eq!(
+            static_l10n::l10n_in!("es", "Hello, world!").unwrap(),
+            "¡Hola, mundo!"
+        );
+        assert_eq!(
+            static_l10n::l10n_in!("zh-cn", "Hello, world!").unwrap(),
+            "你好，世界！"
+        );
+        assert!(static_l10n::l10n_in!("xx", "Hello, world!").is_err());
+        assert_eq!(
+            static_l10n::f16n_in!("es", "Hello, {}!", "Rust").unwrap(),
+            "¡Hola, Rust!"
+        );
+        assert!(static_l10n::f16n_in!("xx", "Hello, {}!", "Rust").is_err());
+        let lang = String::from("fr");
+        assert_eq!(
+            static_l10n::l10n_in!(lang, "Hello, world!").unwrap(),
+            "Bonjour le monde!"
+        );
+        assert_eq!(
+            static_l10n::l10n_in!(String::from("es"), greeting."Hello, world!").unwrap(),
+            "Saludo: ¡Hola, mundo!"
+        );
+        let args = static_l10n::l10n_args_in!("es", "Hello, world!").unwrap();
+        assert_eq!(format!("{}", args), "¡Hola, mundo!");
+        assert!(static_l10n::l10n_args_in!("xx", "Hello, world!").is_err());
+        assert_eq!(
+            static_l10n::f16n_args_in!("es", "Hello, {}!", "Rust").unwrap(),
+            "¡Hola, Rust!"
+        );
+        assert!(static_l10n::f16n_args_in!("xx", "Hello, {}!", "Rust").is_err());
+    }
+
+    #[test]
+    fn explicit_lang_write_macros() {
+        let mut buf = String::new();
+        assert!(static_l10n::l10n_write_in!("es", &mut buf, "Hello, world!").is_ok());
+        assert_eq!(buf, "¡Hola, mundo!");
+
+        let mut buf = String::new();
+        assert!(static_l10n::l10n_writeln_in!("es", &mut buf, "Hello, world!").is_ok());
+        assert_eq!(buf, "¡Hola, mundo!\n");
+
+        let mut buf = String::new();
+        assert!(static_l10n::f16n_write_in!("es", &mut buf, "Hello, {}!", "Rust").is_ok());
+        assert_eq!(buf, "¡Hola, Rust!");
+
+        let mut buf = String::new();
+        assert!(static_l10n::f16n_writeln_in!("es", &mut buf, "Hello, {}!", "Rust").is_ok());
+        assert_eq!(buf, "¡Hola, Rust!\n");
+
+        let mut buf = String::new();
+        assert!(static_l10n::l10n_write_in!("xx", &mut buf, "Hello, world!").is_err());
+        assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn explicit_lang_print_macros() {
+        assert!(static_l10n::l10n_print_in!("es", "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_println_in!("es", "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_eprint_in!("es", "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_eprintln_in!("es", "Hello, world!").is_ok());
+        assert!(static_l10n::f16n_print_in!("es", "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_println_in!("es", "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_eprint_in!("es", "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_eprintln_in!("es", "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::l10n_print_in!("xx", "Hello, world!").is_err());
+        assert!(static_l10n::f16n_print_in!("xx", "Hello, {}!", "Rust").is_err());
+    }
+
+    #[test]
+    fn explicit_lang_assert_macros() {
+        assert!(static_l10n::l10n_assert_in!("es", 1 + 1 == 2, "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_assert_eq_in!("es", 2 + 2, 4, "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_assert_ne_in!("es", 2 + 2, 5, "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_debug_assert_in!("es", true, "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_debug_assert_eq_in!("es", 3, 3, "Hello, world!").is_ok());
+        assert!(static_l10n::l10n_debug_assert_ne_in!("es", 3, 4, "Hello, world!").is_ok());
+        assert!(static_l10n::f16n_assert_in!("es", 1 + 1 == 2, "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_assert_eq_in!("es", 2 + 2, 4, "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_assert_ne_in!("es", 2 + 2, 5, "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_debug_assert_in!("es", true, "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_debug_assert_eq_in!("es", 3, 3, "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::f16n_debug_assert_ne_in!("es", 3, 4, "Hello, {}!", "Rust").is_ok());
+        assert!(static_l10n::l10n_assert_in!("xx", false, "Hello, world!").is_err());
+        assert!(static_l10n::l10n_assert_eq_in!("xx", 1, 2, "Hello, world!").is_err());
+        assert!(static_l10n::f16n_assert_in!("xx", false, "Hello, {}!", "Rust").is_err());
+    }
+
+    #[test]
+    fn explicit_lang_panic_invalid() {
+        assert!(static_l10n::l10n_panic_in!("xx", "Hello, world!").is_err());
+        assert!(static_l10n::f16n_panic_in!("xx", "Hello, {}!", "Rust").is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "¡Hola, mundo!")]
+    fn explicit_lang_panic_macro() {
+        let _ = static_l10n::l10n_panic_in!("es", "Hello, world!");
+    }
+
+    #[test]
+    #[should_panic(expected = "¡Hola, Rust!")]
+    fn explicit_lang_f16n_panic_macro() {
+        let _ = static_l10n::f16n_panic_in!("es", "Hello, {}!", "Rust");
+    }
+
+    #[test]
     fn f16n_runtime_args() {
         static_l10n::lang!("es");
         let name = String::from("Rust");

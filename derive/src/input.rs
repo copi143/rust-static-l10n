@@ -48,6 +48,11 @@ impl Parse for KeyPath {
     }
 }
 
+pub struct LangInput<T> {
+    pub lang: Expr,
+    pub rest: T,
+}
+
 pub struct L10nInput {
     pub key: KeyPath,
 }
@@ -90,6 +95,15 @@ pub struct F16nAssertCmpInput {
     pub right: Expr,
     pub key: KeyPath,
     pub args: Punctuated<Expr, Token![,]>,
+}
+
+impl<T: Parse> Parse for LangInput<T> {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let lang: Expr = input.parse()?;
+        input.parse::<Token![,]>()?;
+        let rest: T = input.parse()?;
+        Ok(LangInput { lang, rest })
+    }
 }
 
 impl Parse for L10nInput {
