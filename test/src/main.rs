@@ -8,6 +8,8 @@ fn main() {
     println!("{}", l10n!("Hello, world!"));
     println!("{}", f16n!("Hello, {}!", "Rust"));
     println!("{}", f16n!("Hello, {name}!", name = "World"));
+    println!("{}", l10n!(greeting."Hello, world!"));
+    println!("{}", f16n!(greeting."Hello, {}!", "Rust"));
 }
 
 #[cfg(test)]
@@ -75,5 +77,82 @@ mod tests {
         static_l10n::f16n_debug_assert!(true, "Hello, {}!", "Rust");
         static_l10n::f16n_debug_assert_eq!(3, 3, "Hello, {}!", "Rust");
         static_l10n::f16n_debug_assert_ne!(3, 4, "Hello, {}!", "Rust");
+    }
+
+    #[test]
+    fn f16n_runtime_args() {
+        static_l10n::lang!("es");
+        let name = String::from("Rust");
+        let msg = format!("{}", static_l10n::f16n_args!("Hello, {}!", name));
+        assert_eq!(msg, "¡Hola, Rust!");
+        static_l10n::lang!("es");
+        let ok = name.len() == 4;
+        static_l10n::f16n_assert!(ok, "Hello, {}!", name);
+        static_l10n::lang!("es");
+        static_l10n::f16n_assert_eq!(name.len(), 4, "Hello, {}!", name);
+        static_l10n::lang!("es");
+        let mut buf = String::new();
+        static_l10n::f16n_write!(&mut buf, "Hello, {}!", name);
+        assert_eq!(buf, "¡Hola, Rust!");
+        static_l10n::lang!("zh-cn");
+        let ok = !name.is_empty();
+        static_l10n::f16n_assert!(ok, "Hello, {name}!", name = name);
+    }
+
+    #[test]
+    fn namespaced_paths() {
+        static_l10n::lang!("zh-cn");
+        assert_eq!(l10n!(greeting."Hello, world!"), "问候：你好，世界！");
+        static_l10n::lang!("zh-cn");
+        assert_eq!(f16n!(greeting."Hello, {}!", "Rust"), "问候：你好，Rust！");
+        static_l10n::lang!("zh-cn");
+        assert_eq!(
+            f16n!(greeting."Hello, {name}!", name = "World"),
+            "问候：你好，World！"
+        );
+        static_l10n::lang!("zh-cn");
+        assert_eq!(l10n!(ui.button."Open"), "打开");
+        static_l10n::lang!("zh-cn");
+        assert_eq!(l10n!(type."Kind"), "种类");
+        static_l10n::lang!("es");
+        assert_eq!(l10n!(greeting."Hello, world!"), "Saludo: ¡Hola, mundo!");
+        static_l10n::lang!("fr");
+        assert_eq!(l10n!(greeting."Hello, {}!"), "Salutation : Bonjour, {} !");
+        static_l10n::lang!("en");
+        assert_eq!(l10n!(greeting."Hello, world!"), "Hello, world!");
+        static_l10n::lang!("en");
+        assert_eq!(l10n!(type."Kind"), "Kind");
+    }
+
+    #[test]
+    fn fallback_to_base_literal() {
+        static_l10n::lang!("fr");
+        assert_eq!(l10n!(fallback_only."Fallback text"), "Fallback text");
+        static_l10n::lang!("fr");
+        assert_eq!(l10n!(ui.button."Open"), "Open");
+        static_l10n::lang!("es");
+        assert_eq!(l10n!(fallback_only."Fallback text"), "Texto de respaldo");
+    }
+
+    #[test]
+    fn namespaced_other_macros() {
+        static_l10n::lang!("es");
+        let mut buf = String::new();
+        static_l10n::l10n_write!(&mut buf, greeting."Hello, world!");
+        assert_eq!(buf, "Saludo: ¡Hola, mundo!");
+
+        static_l10n::lang!("es");
+        let mut buf = String::new();
+        static_l10n::f16n_write!(&mut buf, greeting."Hello, {}!", "Rust");
+        assert_eq!(buf, "Saludo: ¡Hola, Rust!");
+
+        static_l10n::lang!("es");
+        let args = static_l10n::l10n_args!(greeting."Hello, world!");
+        assert_eq!(format!("{}", args), "Saludo: ¡Hola, mundo!");
+
+        static_l10n::lang!("es");
+        static_l10n::l10n_assert!(1 + 1 == 2, greeting."Hello, world!");
+        static_l10n::lang!("es");
+        static_l10n::f16n_assert_eq!(2 + 2, 4, greeting."Hello, {}!", "Rust");
     }
 }

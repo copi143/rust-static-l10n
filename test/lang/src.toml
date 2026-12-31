@@ -12,3 +12,30 @@ fr = "Bonjour, {}!"
 zh-cn = "你好，{name}！"
 es = "¡Hola, {name}!"
 fr = "Bonjour, {name}!"
+
+[greeting."Hello, world!"]
+zh-cn = "问候：你好，世界！"
+es = "Saludo: ¡Hola, mundo!"
+fr = "Salutation : Bonjour le monde !"
+
+[greeting."Hello, {}!"]
+zh-cn = "问候：你好，{}！"
+es = "Saludo: ¡Hola, {}!"
+fr = "Salutation : Bonjour, {} !"
+
+[ui.button."Open"]
+zh-cn = "打开"
+es = "Abrir"
+
+[type."Kind"]
+zh-cn = "种类"
+es = "Tipo"
+
+[fallback_only."Fallback text"]
+zh-cn = "回退文本"
+es = "Texto de respaldo"
+
+[greeting."Hello, {name}!"]
+zh-cn = "问候：你好，{name}！"
+es = "Saludo: ¡Hola, {name}!"
+fr = "Salutation : Bonjour, {name} !"

@@ -10,4 +10,4 @@ base = "en"
 langs = ["en", "es", { name = "fr", fallback = "en" }, "zh-cn"]
 
 [dependencies]
-static-l10n = { path = "../derive" }
+static-l10n = { path = "../derive", version = "0.0.2" }

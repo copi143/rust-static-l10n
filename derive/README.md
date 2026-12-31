@@ -4,24 +4,24 @@ Procedural macros for `static-l10n`.
 
 ## Macros
 
-- `main!()` initializes the language state with the default language.
-- `lang!("xx")` switches the current language.
-- `l10n!("key")` returns a localized string for `key`.
-- `f16n!("fmt: {}", arg)` returns a localized formatted string.
-- `l10n_print!("key")` prints a localized string.
-- `l10n_println!("key")` prints a localized string with newline.
-- `l10n_eprint!("key")` prints a localized string to stderr.
-- `l10n_eprintln!("key")` prints a localized string to stderr with newline.
-- `l10n_write!(writer, "key")` writes a localized string to a writer.
-- `l10n_writeln!(writer, "key")` writes a localized string to a writer with newline.
-- `l10n_panic!("key")` panics with a localized string.
-- `l10n_args!("key")` returns `std::fmt::Arguments` for formatting APIs.
-- `l10n_assert!(cond, "key")` asserts a condition with a localized message.
-- `l10n_assert_eq!(left, right, "key")` asserts equality with a localized message.
-- `l10n_assert_ne!(left, right, "key")` asserts inequality with a localized message.
-- `l10n_debug_assert!(cond, "key")` debug-asserts a condition with a localized message.
-- `l10n_debug_assert_eq!(left, right, "key")` debug-asserts equality with a localized message.
-- `l10n_debug_assert_ne!(left, right, "key")` debug-asserts inequality with a localized message.
+- `main!()` initializes the language state with the default (`base`) language.
+- `lang!("xx")` switches the current language. The name must be listed in `langs`.
+- `l10n!("text")` / `l10n!(namespace."text")` returns a localized string.
+- `f16n!("fmt: {}", arg)` / `f16n!(namespace."fmt: {}", arg)` returns a localized formatted string.
+- `l10n_print!("text")` prints a localized string.
+- `l10n_println!("text")` prints a localized string with newline.
+- `l10n_eprint!("text")` prints a localized string to stderr.
+- `l10n_eprintln!("text")` prints a localized string to stderr with newline.
+- `l10n_write!(writer, "text")` writes a localized string to a writer.
+- `l10n_writeln!(writer, "text")` writes a localized string to a writer with newline.
+- `l10n_panic!("text")` panics with a localized string.
+- `l10n_args!("text")` returns `std::fmt::Arguments` for formatting APIs.
+- `l10n_assert!(cond, "text")` asserts a condition with a localized message.
+- `l10n_assert_eq!(left, right, "text")` asserts equality with a localized message.
+- `l10n_assert_ne!(left, right, "text")` asserts inequality with a localized message.
+- `l10n_debug_assert!(cond, "text")` debug-asserts a condition with a localized message.
+- `l10n_debug_assert_eq!(left, right, "text")` debug-asserts equality with a localized message.
+- `l10n_debug_assert_ne!(left, right, "text")` debug-asserts inequality with a localized message.
 - `f16n_print!("fmt: {}", arg)` prints a localized formatted string.
 - `f16n_println!("fmt: {}", arg)` prints a localized formatted string with newline.
 - `f16n_eprint!("fmt: {}", arg)` prints a localized formatted string to stderr.
@@ -29,7 +29,7 @@ Procedural macros for `static-l10n`.
 - `f16n_write!(writer, "fmt: {}", arg)` writes a localized formatted string to a writer.
 - `f16n_writeln!(writer, "fmt: {}", arg)` writes a localized formatted string to a writer with newline.
 - `f16n_panic!("fmt: {}", arg)` panics with a localized formatted string.
-- `f16n_args!("fmt: {}", arg)` returns `std::fmt::Arguments` for formatting APIs.
+- `f16n_args!("fmt: {}", arg)` returns a localized formatted `String` (kept for symmetry with `l10n_args!`).
 - `f16n_assert!(cond, "fmt: {}", arg)` asserts a condition with a localized formatted message.
 - `f16n_assert_eq!(left, right, "fmt: {}", arg)` asserts equality with a localized formatted message.
 - `f16n_assert_ne!(left, right, "fmt: {}", arg)` asserts inequality with a localized formatted message.
@@ -37,6 +37,11 @@ Procedural macros for `static-l10n`.
 - `f16n_debug_assert_eq!(left, right, "fmt: {}", arg)` debug-asserts equality with a localized formatted message.
 - `f16n_debug_assert_ne!(left, right, "fmt: {}", arg)` debug-asserts inequality with a localized formatted message.
 - `debug_print_metadata!()` prints resolved metadata and loaded translations at compile time.
+
+All message macros accept the same message path syntax: a final string literal
+containing the base-language text, optionally preceded by namespace segments,
+for example `l10n!(greeting."Hello, world!")` or
+`f16n!(ui.button."Open {}.", 3)`.
 
 ## Usage
 
@@ -49,19 +54,25 @@ base = "en"
 langs = ["en", { name = "zh", fallback = "en" }]
 ```
 
-Create translation files under the `path` directory. Each file is TOML and can contain multiple keys:
+Create translation files under the `path` directory. Each file is TOML and can contain multiple message paths:
 
 ```toml
 ["Hello, world!"]
-en = "Hello, world!"
 zh = "你好，世界！"
 
-["Hello, {}!"]
-en = "Hello, {}!"
-zh = "你好，{}！"
+[greeting."Hello, world!"]
+zh = "问候：你好，世界！"
+
+[greeting."Hello, {}!"]
+zh = "问候：你好，{}！"
 ```
 
-You can split keys across multiple files and nested folders under `path`. Duplicate keys for the same language will cause a compile-time panic.
+The TOML table path mirrors the macro path: `[greeting."Hello, {}!"]` is looked
+up by `l10n!(greeting."Hello, {}!")` and `f16n!(greeting."Hello, {}!", "Rust")`.
+Namespaces can be nested (`[ui.button."Open"]`), and the base-language text is
+taken from the string literal in the macro call, so it must not be defined in
+TOML. You can split paths across multiple files and nested folders under `path`.
+Duplicate translations for the same path and language cause a compile error.
 
 Then use the macros in your crate:
 
@@ -69,19 +80,29 @@ Then use the macros in your crate:
 static_l10n::main!();
 
 static_l10n::lang!("zh");
-let msg = static_l10n::l10n!("hello");
-let formatted = static_l10n::f16n!("count: {}", 3);
-static_l10n::l10n_println!("hello");
-static_l10n::f16n_println!("count: {}", 3);
+let msg = static_l10n::l10n!("Hello, world!");
+let greeting = static_l10n::l10n!(greeting."Hello, world!");
+let formatted = static_l10n::f16n!(greeting."Hello, {}!", "Rust");
+static_l10n::l10n_println!(greeting."Hello, world!");
 ```
+
+## Message Paths and Fallback
+
+- `"Hello, world!"` is a single-segment path; `greeting."Hello, world!"` adds a namespace; `ui.button."Open"` nests namespaces.
+- Namespace segments are Rust identifiers (keywords are allowed, e.g. `type."Kind"`).
+- The base-language text comes from the literal in the macro call and is not read from TOML. Defining the base language in TOML is a compile error.
+- Grepping the base text finds both the macro call and the TOML table header. Changing the base text changes the lookup path, so the build fails until the TOML header is renamed.
+- Languages with `fallback` fall back along the chain when a translation is missing; falling back to the base language uses the literal text. Missing translations without a usable fallback produce a compile error listing the missing languages.
+- A namespaced path that does not appear in any TOML file is a compile error, which catches typos in the namespace.
 
 ## How It Works
 
-- `main!()` defines a global mutex holding the current language. Call it once at crate root.
-- `lang!("xx")` switches the current language for subsequent lookups.
-- `l10n!` looks up a string key and returns a `&'static str` literal from the translations table.
+- `main!()` defines a global mutex holding the current language and includes every `.toml` translation file so edits trigger a rebuild. Call it once at crate root.
+- `lang!("xx")` switches the current language for subsequent lookups. The language name is validated against `langs` at compile time.
+- `l10n!` looks up a message path and returns the localized `&'static str`.
 - `f16n!` looks up a format string and returns a `String` built with `format!`.
-- `*_args!` returns `std::fmt::Arguments` for zero-allocation formatting (use with `write!`, `format!`, etc.).
+- `l10n_args!` returns `std::fmt::Arguments` for zero-allocation formatting (use with `write!`, `format!`, etc.).
+- `f16n_args!` returns a formatted `String`; a runtime-selected format string cannot be stored as `std::fmt::Arguments`.
 
 ## Common Patterns
 
@@ -89,8 +110,8 @@ Print to stdout or stderr:
 
 ```rust
 static_l10n::l10n_print!("Hello, world!");
-static_l10n::l10n_eprintln!("Hello, world!");
-static_l10n::f16n_println!("Hello, {}!", "Rust");
+static_l10n::l10n_eprintln!(greeting."Hello, world!");
+static_l10n::f16n_println!(greeting."Hello, {}!", "Rust");
 ```
 
 Write into a buffer or writer:
@@ -98,16 +119,16 @@ Write into a buffer or writer:
 ```rust
 let mut buf = String::new();
 static_l10n::l10n_write!(&mut buf, "Hello, world!");
-static_l10n::f16n_writeln!(&mut buf, "Hello, {}!", "Rust");
+static_l10n::f16n_writeln!(&mut buf, greeting."Hello, {}!", "Rust");
 ```
 
-Use `*_args!` with formatting APIs:
+Use `l10n_args!` / `f16n_args!` with formatting APIs:
 
 ```rust
 use std::fmt::Write;
 
 let mut buf = String::new();
-let args = static_l10n::f16n_args!("Hello, {}!", "Rust");
+let args = static_l10n::f16n_args!(greeting."Hello, {}!", "Rust");
 let _ = write!(&mut buf, "{}", args);
 ```
 
@@ -115,7 +136,7 @@ Localized assertions:
 
 ```rust
 static_l10n::l10n_assert!(1 + 1 == 2, "Hello, world!");
-static_l10n::f16n_assert_eq!(2 + 2, 4, "Hello, {}!", "Rust");
+static_l10n::f16n_assert_eq!(2 + 2, 4, greeting."Hello, {}!", "Rust");
 static_l10n::l10n_debug_assert_ne!(3, 4, "Hello, world!");
 ```
 
@@ -123,11 +144,12 @@ Localized panic:
 
 ```rust
 static_l10n::l10n_panic!("Hello, world!");
-static_l10n::f16n_panic!("Hello, {}!", "Rust");
+static_l10n::f16n_panic!(greeting."Hello, {}!", "Rust");
 ```
 
 ## Notes
 
-- All translations are loaded at compile time from `path`.
-- Missing keys per language produce a compile-time error.
+- All translations are loaded at compile time from `path`; only `.toml` files are read.
+- TOML syntax errors, unknown language names, duplicate translations, and base-language entries are reported as compile errors with the file path.
+- Fallback cycles and fallbacks to undeclared languages are rejected when metadata is parsed.
 - `debug_print_metadata!()` can help inspect loaded metadata and translations during compilation.
