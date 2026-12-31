@@ -5,23 +5,23 @@ use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
 use syn::{Expr, Ident, LitStr, Token};
 
-pub(crate) struct KeyPath {
-    pub(crate) namespaces: Vec<String>,
-    pub(crate) lit: LitStr,
+pub struct KeyPath {
+    pub namespaces: Vec<String>,
+    pub lit: LitStr,
 }
 
 impl KeyPath {
-    pub(crate) fn base_value(&self) -> String {
+    pub fn base_value(&self) -> String {
         self.lit.value()
     }
 
-    pub(crate) fn path(&self) -> Vec<String> {
+    pub fn path(&self) -> Vec<String> {
         let mut path = self.namespaces.clone();
         path.push(self.lit.value());
         path
     }
 
-    pub(crate) fn span(&self) -> proc_macro2::Span {
+    pub fn span(&self) -> proc_macro2::Span {
         self.lit.span()
     }
 }
@@ -48,61 +48,48 @@ impl Parse for KeyPath {
     }
 }
 
-pub(crate) struct L10nInput {
-    pub(crate) key: KeyPath,
+pub struct L10nInput {
+    pub key: KeyPath,
 }
 
-pub(crate) struct F16nInput {
-    pub(crate) key: KeyPath,
-    pub(crate) args: Punctuated<Expr, Token![,]>,
+pub struct F16nInput {
+    pub key: KeyPath,
+    pub args: Punctuated<Expr, Token![,]>,
 }
 
-pub(crate) struct WriteL10nInput {
-    pub(crate) target: Expr,
-    pub(crate) key: KeyPath,
+pub struct WriteL10nInput {
+    pub target: Expr,
+    pub key: KeyPath,
 }
 
-pub(crate) struct WriteF16nInput {
-    pub(crate) target: Expr,
-    pub(crate) key: KeyPath,
-    pub(crate) args: Punctuated<Expr, Token![,]>,
+pub struct WriteF16nInput {
+    pub target: Expr,
+    pub key: KeyPath,
+    pub args: Punctuated<Expr, Token![,]>,
 }
 
-pub(crate) struct L10nAssertInput {
-    pub(crate) cond: Expr,
-    pub(crate) key: KeyPath,
+pub struct L10nAssertInput {
+    pub cond: Expr,
+    pub key: KeyPath,
 }
 
-pub(crate) struct L10nAssertEqInput {
-    pub(crate) left: Expr,
-    pub(crate) right: Expr,
-    pub(crate) key: KeyPath,
+pub struct L10nAssertCmpInput {
+    pub left: Expr,
+    pub right: Expr,
+    pub key: KeyPath,
 }
 
-pub(crate) struct L10nAssertNeInput {
-    pub(crate) left: Expr,
-    pub(crate) right: Expr,
-    pub(crate) key: KeyPath,
+pub struct F16nAssertInput {
+    pub cond: Expr,
+    pub key: KeyPath,
+    pub args: Punctuated<Expr, Token![,]>,
 }
 
-pub(crate) struct F16nAssertInput {
-    pub(crate) cond: Expr,
-    pub(crate) key: KeyPath,
-    pub(crate) args: Punctuated<Expr, Token![,]>,
-}
-
-pub(crate) struct F16nAssertEqInput {
-    pub(crate) left: Expr,
-    pub(crate) right: Expr,
-    pub(crate) key: KeyPath,
-    pub(crate) args: Punctuated<Expr, Token![,]>,
-}
-
-pub(crate) struct F16nAssertNeInput {
-    pub(crate) left: Expr,
-    pub(crate) right: Expr,
-    pub(crate) key: KeyPath,
-    pub(crate) args: Punctuated<Expr, Token![,]>,
+pub struct F16nAssertCmpInput {
+    pub left: Expr,
+    pub right: Expr,
+    pub key: KeyPath,
+    pub args: Punctuated<Expr, Token![,]>,
 }
 
 impl Parse for L10nInput {
@@ -159,25 +146,14 @@ impl Parse for L10nAssertInput {
     }
 }
 
-impl Parse for L10nAssertEqInput {
+impl Parse for L10nAssertCmpInput {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let left: Expr = input.parse()?;
         input.parse::<Token![,]>()?;
         let right: Expr = input.parse()?;
         input.parse::<Token![,]>()?;
         let key: KeyPath = input.parse()?;
-        Ok(L10nAssertEqInput { left, right, key })
-    }
-}
-
-impl Parse for L10nAssertNeInput {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let left: Expr = input.parse()?;
-        input.parse::<Token![,]>()?;
-        let right: Expr = input.parse()?;
-        input.parse::<Token![,]>()?;
-        let key: KeyPath = input.parse()?;
-        Ok(L10nAssertNeInput { left, right, key })
+        Ok(L10nAssertCmpInput { left, right, key })
     }
 }
 
@@ -196,7 +172,7 @@ impl Parse for F16nAssertInput {
     }
 }
 
-impl Parse for F16nAssertEqInput {
+impl Parse for F16nAssertCmpInput {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let left: Expr = input.parse()?;
         input.parse::<Token![,]>()?;
@@ -209,29 +185,7 @@ impl Parse for F16nAssertEqInput {
             input.parse::<Token![,]>()?;
             Punctuated::parse_terminated(input)?
         };
-        Ok(F16nAssertEqInput {
-            left,
-            right,
-            key,
-            args,
-        })
-    }
-}
-
-impl Parse for F16nAssertNeInput {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let left: Expr = input.parse()?;
-        input.parse::<Token![,]>()?;
-        let right: Expr = input.parse()?;
-        input.parse::<Token![,]>()?;
-        let key: KeyPath = input.parse()?;
-        let args = if input.is_empty() {
-            Punctuated::new()
-        } else {
-            input.parse::<Token![,]>()?;
-            Punctuated::parse_terminated(input)?
-        };
-        Ok(F16nAssertNeInput {
+        Ok(F16nAssertCmpInput {
             left,
             right,
             key,

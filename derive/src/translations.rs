@@ -8,10 +8,10 @@ use std::sync::OnceLock;
 
 use crate::config::{config, translation_path};
 
-pub(crate) type TranslationMap = HashMap<Vec<String>, HashMap<String, String>>;
+pub type TranslationMap = HashMap<Vec<String>, HashMap<String, String>>;
 static TRANSLATIONS: OnceLock<TranslationMap> = OnceLock::new();
 
-pub(crate) fn translations() -> &'static TranslationMap {
+pub fn translations() -> &'static TranslationMap {
     TRANSLATIONS.get_or_init(parse_translations)
 }
 
@@ -26,7 +26,7 @@ fn read_translate_files() -> Vec<(String, String)> {
     files
 }
 
-pub(crate) fn list_translate_file_paths() -> Vec<String> {
+pub fn list_translate_file_paths() -> Vec<String> {
     let mut files = Vec::new();
 
     let base_path = Path::new(translation_path()).to_path_buf();
@@ -174,7 +174,7 @@ fn collect_translations(
     }
 }
 
-pub(crate) fn format_path(path: &[String]) -> String {
+pub fn format_path(path: &[String]) -> String {
     path.iter()
         .map(|segment| format_segment(segment))
         .collect::<Vec<_>>()
@@ -240,7 +240,7 @@ fn get_translations(path: &[String], base_value: &str) -> HashMap<String, Option
     result
 }
 
-pub(crate) fn resolve_translations(
+pub fn resolve_translations(
     path: &[String],
     base_value: &str,
 ) -> Result<Vec<(String, String)>, String> {

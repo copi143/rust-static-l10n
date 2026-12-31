@@ -14,18 +14,16 @@ use syn::{LitStr, parse_macro_input};
 
 use config::{config, lang_variant, manifest_dir};
 use expand::{
-    expand_f16n_args_expr, expand_f16n_assert_eq_stmt, expand_f16n_assert_ne_stmt,
-    expand_f16n_assert_stmt, expand_f16n_debug_assert_eq_stmt, expand_f16n_debug_assert_ne_stmt,
+    expand_f16n_args_expr, expand_f16n_assert_cmp_stmt, expand_f16n_assert_stmt,
     expand_f16n_debug_assert_stmt, expand_f16n_expr, expand_f16n_panic_stmt,
     expand_f16n_print_stmt, expand_f16n_write_stmt, expand_l10n_args_expr,
-    expand_l10n_assert_eq_stmt, expand_l10n_assert_ne_stmt, expand_l10n_assert_stmt,
-    expand_l10n_debug_assert_eq_stmt, expand_l10n_debug_assert_ne_stmt,
-    expand_l10n_debug_assert_stmt, expand_l10n_expr, expand_l10n_panic_stmt,
-    expand_l10n_print_stmt, expand_l10n_write_stmt, generate_lang_enum, generate_try_from_impl,
+    expand_l10n_assert_cmp_stmt, expand_l10n_assert_stmt, expand_l10n_debug_assert_stmt,
+    expand_l10n_expr, expand_l10n_panic_stmt, expand_l10n_print_stmt, expand_l10n_write_stmt,
+    generate_lang_enum, generate_try_from_impl,
 };
 use input::{
-    F16nAssertEqInput, F16nAssertInput, F16nAssertNeInput, F16nInput, L10nAssertEqInput,
-    L10nAssertInput, L10nAssertNeInput, L10nInput, WriteF16nInput, WriteL10nInput,
+    F16nAssertCmpInput, F16nAssertInput, F16nInput, L10nAssertCmpInput, L10nAssertInput, L10nInput,
+    WriteF16nInput, WriteL10nInput,
 };
 use translations::{format_path, list_translate_file_paths, translations};
 
@@ -181,184 +179,156 @@ pub fn f16n_args(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
     expand_f16n_args_expr(input).into()
 }
 
-/// Prints a localized message to stdout without a trailing newline.
-#[proc_macro]
-pub fn l10n_print(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nInput);
-    expand_l10n_print_stmt(input, quote!(::std::print!)).into()
+macro_rules! l10n_print_x {
+    ($($name:ident $doc:literal -> $printer:expr)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as L10nInput);
+                expand_l10n_print_stmt(input, $printer).into()
+            }
+        )*
+    };
 }
 
-/// Prints a localized message to stdout with a trailing newline.
-#[proc_macro]
-pub fn l10n_println(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nInput);
-    expand_l10n_print_stmt(input, quote!(::std::println!)).into()
+l10n_print_x! {
+    l10n_print "Prints a localized message to stdout without a trailing newline." -> quote!(::std::print!)
+    l10n_println "Prints a localized message to stdout with a trailing newline." -> quote!(::std::println!)
+    l10n_eprint "Prints a localized message to stderr without a trailing newline." -> quote!(::std::eprint!)
+    l10n_eprintln "Prints a localized message to stderr with a trailing newline." -> quote!(::std::eprintln!)
 }
 
-/// Prints a localized message to stderr without a trailing newline.
-#[proc_macro]
-pub fn l10n_eprint(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nInput);
-    expand_l10n_print_stmt(input, quote!(::std::eprint!)).into()
+macro_rules! l10n_write_x {
+    ($($name:ident $doc:literal -> $writer:expr)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as WriteL10nInput);
+                expand_l10n_write_stmt(input, $writer).into()
+            }
+        )*
+    };
 }
 
-/// Prints a localized message to stderr with a trailing newline.
-#[proc_macro]
-pub fn l10n_eprintln(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nInput);
-    expand_l10n_print_stmt(input, quote!(::std::eprintln!)).into()
+l10n_write_x! {
+    l10n_write "Writes a localized message to a writer." -> quote!(::std::write!)
+    l10n_writeln "Writes a localized message to a writer with a trailing newline." -> quote!(::std::writeln!)
 }
 
-/// Writes a localized message to a writer.
-#[proc_macro]
-pub fn l10n_write(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as WriteL10nInput);
-    expand_l10n_write_stmt(input, quote!(::std::write!)).into()
+macro_rules! l10n_stmt_x {
+    ($($name:ident $doc:literal -> $input:ident, $expand:ident)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as $input);
+                $expand(input).into()
+            }
+        )*
+    };
 }
 
-/// Writes a localized message to a writer with a trailing newline.
-#[proc_macro]
-pub fn l10n_writeln(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as WriteL10nInput);
-    expand_l10n_write_stmt(input, quote!(::std::writeln!)).into()
+l10n_stmt_x! {
+    l10n_panic "Panics with a localized message." -> L10nInput, expand_l10n_panic_stmt
+    l10n_assert "Asserts a condition with a localized message." -> L10nAssertInput, expand_l10n_assert_stmt
+    l10n_debug_assert "Debug-asserts a condition with a localized message." -> L10nAssertInput, expand_l10n_debug_assert_stmt
 }
 
-/// Panics with a localized message.
-#[proc_macro]
-pub fn l10n_panic(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nInput);
-    expand_l10n_panic_stmt(input).into()
+macro_rules! l10n_assert_cmp_x {
+    ($($name:ident $doc:literal -> $assert_macro:expr)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as L10nAssertCmpInput);
+                expand_l10n_assert_cmp_stmt(input, $assert_macro).into()
+            }
+        )*
+    };
 }
 
-/// Asserts a condition with a localized message.
-#[proc_macro]
-pub fn l10n_assert(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nAssertInput);
-    expand_l10n_assert_stmt(input).into()
+l10n_assert_cmp_x! {
+    l10n_assert_eq "Asserts equality with a localized message." -> quote!(::std::assert_eq!)
+    l10n_assert_ne "Asserts inequality with a localized message." -> quote!(::std::assert_ne!)
+    l10n_debug_assert_eq "Debug-asserts equality with a localized message." -> quote!(::std::debug_assert_eq!)
+    l10n_debug_assert_ne "Debug-asserts inequality with a localized message." -> quote!(::std::debug_assert_ne!)
 }
 
-/// Asserts equality with a localized message.
-#[proc_macro]
-pub fn l10n_assert_eq(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nAssertEqInput);
-    expand_l10n_assert_eq_stmt(input).into()
+macro_rules! f16n_x {
+    ($($name:ident $doc:literal -> $printer:expr)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as F16nInput);
+                expand_f16n_print_stmt(input, $printer).into()
+            }
+        )*
+    };
 }
 
-/// Asserts inequality with a localized message.
-#[proc_macro]
-pub fn l10n_assert_ne(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nAssertNeInput);
-    expand_l10n_assert_ne_stmt(input).into()
+f16n_x! {
+    f16n_print "Prints a localized formatted message to stdout without a trailing newline." -> quote!(::std::print!)
+    f16n_println "Prints a localized formatted message to stdout with a trailing newline." -> quote!(::std::println!)
+    f16n_eprint "Prints a localized formatted message to stderr without a trailing newline." -> quote!(::std::eprint!)
+    f16n_eprintln "Prints a localized formatted message to stderr with a trailing newline." -> quote!(::std::eprintln!)
 }
 
-/// Debug-asserts a condition with a localized message.
-#[proc_macro]
-pub fn l10n_debug_assert(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nAssertInput);
-    expand_l10n_debug_assert_stmt(input).into()
+macro_rules! f16n_write_x {
+    ($($name:ident $doc:literal -> $writer:expr)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as WriteF16nInput);
+                expand_f16n_write_stmt(input, $writer).into()
+            }
+        )*
+    };
 }
 
-/// Debug-asserts equality with a localized message.
-#[proc_macro]
-pub fn l10n_debug_assert_eq(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nAssertEqInput);
-    expand_l10n_debug_assert_eq_stmt(input).into()
+f16n_write_x! {
+    f16n_write "Writes a localized formatted message to a writer." -> quote!(::std::write!)
+    f16n_writeln "Writes a localized formatted message to a writer with a trailing newline." -> quote!(::std::writeln!)
 }
 
-/// Debug-asserts inequality with a localized message.
-#[proc_macro]
-pub fn l10n_debug_assert_ne(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as L10nAssertNeInput);
-    expand_l10n_debug_assert_ne_stmt(input).into()
+macro_rules! f16n_stmt_x {
+    ($($name:ident $doc:literal -> $input:ident, $expand:ident)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as $input);
+                $expand(input).into()
+            }
+        )*
+    };
 }
 
-/// Prints a localized formatted message to stdout without a trailing newline.
-#[proc_macro]
-pub fn f16n_print(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nInput);
-    expand_f16n_print_stmt(input, quote!(::std::print!)).into()
+f16n_stmt_x! {
+    f16n_panic "Panics with a localized formatted message." -> F16nInput, expand_f16n_panic_stmt
+    f16n_assert "Asserts a condition with a localized formatted message." -> F16nAssertInput, expand_f16n_assert_stmt
+    f16n_debug_assert "Debug-asserts a condition with a localized formatted message." -> F16nAssertInput, expand_f16n_debug_assert_stmt
 }
 
-/// Prints a localized formatted message to stdout with a trailing newline.
-#[proc_macro]
-pub fn f16n_println(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nInput);
-    expand_f16n_print_stmt(input, quote!(::std::println!)).into()
+macro_rules! f16n_assert_cmp_x {
+    ($($name:ident $doc:literal -> $assert_macro:expr)*) => {
+        $(
+            #[doc = $doc]
+            #[proc_macro]
+            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+                let input = parse_macro_input!(item as F16nAssertCmpInput);
+                expand_f16n_assert_cmp_stmt(input, $assert_macro).into()
+            }
+        )*
+    };
 }
 
-/// Prints a localized formatted message to stderr without a trailing newline.
-#[proc_macro]
-pub fn f16n_eprint(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nInput);
-    expand_f16n_print_stmt(input, quote!(::std::eprint!)).into()
-}
-
-/// Prints a localized formatted message to stderr with a trailing newline.
-#[proc_macro]
-pub fn f16n_eprintln(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nInput);
-    expand_f16n_print_stmt(input, quote!(::std::eprintln!)).into()
-}
-
-/// Writes a localized formatted message to a writer.
-#[proc_macro]
-pub fn f16n_write(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as WriteF16nInput);
-    expand_f16n_write_stmt(input, quote!(::std::write!)).into()
-}
-
-/// Writes a localized formatted message to a writer with a trailing newline.
-#[proc_macro]
-pub fn f16n_writeln(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as WriteF16nInput);
-    expand_f16n_write_stmt(input, quote!(::std::writeln!)).into()
-}
-
-/// Panics with a localized formatted message.
-#[proc_macro]
-pub fn f16n_panic(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nInput);
-    expand_f16n_panic_stmt(input).into()
-}
-
-/// Asserts a condition with a localized formatted message.
-#[proc_macro]
-pub fn f16n_assert(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nAssertInput);
-    expand_f16n_assert_stmt(input).into()
-}
-
-/// Asserts equality with a localized formatted message.
-#[proc_macro]
-pub fn f16n_assert_eq(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nAssertEqInput);
-    expand_f16n_assert_eq_stmt(input).into()
-}
-
-/// Asserts inequality with a localized formatted message.
-#[proc_macro]
-pub fn f16n_assert_ne(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nAssertNeInput);
-    expand_f16n_assert_ne_stmt(input).into()
-}
-
-/// Debug-asserts a condition with a localized formatted message.
-#[proc_macro]
-pub fn f16n_debug_assert(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nAssertInput);
-    expand_f16n_debug_assert_stmt(input).into()
-}
-
-/// Debug-asserts equality with a localized formatted message.
-#[proc_macro]
-pub fn f16n_debug_assert_eq(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nAssertEqInput);
-    expand_f16n_debug_assert_eq_stmt(input).into()
-}
-
-/// Debug-asserts inequality with a localized formatted message.
-#[proc_macro]
-pub fn f16n_debug_assert_ne(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
-    let input = parse_macro_input!(item as F16nAssertNeInput);
-    expand_f16n_debug_assert_ne_stmt(input).into()
+f16n_assert_cmp_x! {
+    f16n_assert_eq "Asserts equality with a localized formatted message." -> quote!(::std::assert_eq!)
+    f16n_assert_ne "Asserts inequality with a localized formatted message." -> quote!(::std::assert_ne!)
+    f16n_debug_assert_eq "Debug-asserts equality with a localized formatted message." -> quote!(::std::debug_assert_eq!)
+    f16n_debug_assert_ne "Debug-asserts inequality with a localized formatted message." -> quote!(::std::debug_assert_ne!)
 }

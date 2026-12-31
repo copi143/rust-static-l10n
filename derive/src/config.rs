@@ -5,15 +5,15 @@ use std::path::Path;
 use std::sync::{LazyLock, OnceLock};
 use syn::Ident;
 
-pub(crate) struct LangConfig {
-    pub(crate) name: String,
-    pub(crate) fallback: Option<String>,
+pub struct LangConfig {
+    pub name: String,
+    pub fallback: Option<String>,
 }
 
-pub(crate) struct Config {
-    pub(crate) path: String,
-    pub(crate) base: String,
-    pub(crate) langs: Vec<LangConfig>,
+pub struct Config {
+    pub path: String,
+    pub base: String,
+    pub langs: Vec<LangConfig>,
 }
 
 fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
@@ -156,25 +156,25 @@ static MANIFEST_DIR: LazyLock<String> =
 static CONFIG: OnceLock<Config> = OnceLock::new();
 static TRANSLATION_PATH: OnceLock<String> = OnceLock::new();
 
-pub(crate) fn config() -> &'static Config {
+pub fn config() -> &'static Config {
     CONFIG.get_or_init(get_metadata)
 }
 
-pub(crate) fn manifest_dir() -> &'static str {
+pub fn manifest_dir() -> &'static str {
     MANIFEST_DIR.as_str()
 }
 
-pub(crate) fn translation_path() -> &'static str {
+pub fn translation_path() -> &'static str {
     TRANSLATION_PATH.get_or_init(|| {
         let base_path = Path::new(&*MANIFEST_DIR).join(&config().path);
         base_path.to_string_lossy().to_string()
     })
 }
 
-pub(crate) fn lang_ident(name: &str) -> String {
+pub fn lang_ident(name: &str) -> String {
     name.replace('-', "_")
 }
 
-pub(crate) fn lang_variant(name: &str, span: proc_macro2::Span) -> Ident {
+pub fn lang_variant(name: &str, span: proc_macro2::Span) -> Ident {
     Ident::new(&lang_ident(name), span)
 }

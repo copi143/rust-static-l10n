@@ -6,12 +6,12 @@ use syn::{Expr, Ident, LitStr, Token};
 
 use crate::config::{config, lang_variant};
 use crate::input::{
-    F16nAssertEqInput, F16nAssertInput, F16nAssertNeInput, F16nInput, KeyPath, L10nAssertEqInput,
-    L10nAssertInput, L10nAssertNeInput, L10nInput, WriteF16nInput, WriteL10nInput,
+    F16nAssertCmpInput, F16nAssertInput, F16nInput, KeyPath, L10nAssertCmpInput, L10nAssertInput,
+    L10nInput, WriteF16nInput, WriteL10nInput,
 };
 use crate::translations::resolve_translations;
 
-pub(crate) fn generate_lang_enum() -> proc_macro2::TokenStream {
+pub fn generate_lang_enum() -> proc_macro2::TokenStream {
     let enum_variants = generate_enum_variants();
     quote! {
         #[repr(u8)]
@@ -23,7 +23,7 @@ pub(crate) fn generate_lang_enum() -> proc_macro2::TokenStream {
     }
 }
 
-pub(crate) fn generate_try_from_impl() -> proc_macro2::TokenStream {
+pub fn generate_try_from_impl() -> proc_macro2::TokenStream {
     let try_from_arms: Vec<_> = config()
         .langs
         .iter()
@@ -89,7 +89,7 @@ fn expand_f16n_with(
     }
 }
 
-pub(crate) fn expand_l10n_expr(input: L10nInput) -> proc_macro2::TokenStream {
+pub fn expand_l10n_expr(input: L10nInput) -> proc_macro2::TokenStream {
     expand_l10n_with(input.key, |lang, translation| {
         quote! {
             crate::__StaticL10nLang::#lang => #translation
@@ -97,7 +97,7 @@ pub(crate) fn expand_l10n_expr(input: L10nInput) -> proc_macro2::TokenStream {
     })
 }
 
-pub(crate) fn expand_l10n_args_expr(input: L10nInput) -> proc_macro2::TokenStream {
+pub fn expand_l10n_args_expr(input: L10nInput) -> proc_macro2::TokenStream {
     expand_l10n_with(input.key, |lang, translation| {
         quote! {
             crate::__StaticL10nLang::#lang => ::std::format_args!(#translation)
@@ -105,7 +105,7 @@ pub(crate) fn expand_l10n_args_expr(input: L10nInput) -> proc_macro2::TokenStrea
     })
 }
 
-pub(crate) fn expand_l10n_print_stmt(
+pub fn expand_l10n_print_stmt(
     input: L10nInput,
     printer: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
@@ -116,7 +116,7 @@ pub(crate) fn expand_l10n_print_stmt(
     })
 }
 
-pub(crate) fn expand_l10n_write_stmt(
+pub fn expand_l10n_write_stmt(
     input: WriteL10nInput,
     writer: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
@@ -128,7 +128,7 @@ pub(crate) fn expand_l10n_write_stmt(
     })
 }
 
-pub(crate) fn expand_l10n_panic_stmt(input: L10nInput) -> proc_macro2::TokenStream {
+pub fn expand_l10n_panic_stmt(input: L10nInput) -> proc_macro2::TokenStream {
     expand_l10n_with(input.key, |lang, translation| {
         quote! {
             crate::__StaticL10nLang::#lang => ::std::panic!(#translation)
@@ -136,7 +136,7 @@ pub(crate) fn expand_l10n_panic_stmt(input: L10nInput) -> proc_macro2::TokenStre
     })
 }
 
-pub(crate) fn expand_l10n_assert_stmt(input: L10nAssertInput) -> proc_macro2::TokenStream {
+pub fn expand_l10n_assert_stmt(input: L10nAssertInput) -> proc_macro2::TokenStream {
     let cond = input.cond;
     let message = expand_l10n_expr(L10nInput { key: input.key });
     quote! {
@@ -144,25 +144,19 @@ pub(crate) fn expand_l10n_assert_stmt(input: L10nAssertInput) -> proc_macro2::To
     }
 }
 
-pub(crate) fn expand_l10n_assert_eq_stmt(input: L10nAssertEqInput) -> proc_macro2::TokenStream {
+pub fn expand_l10n_assert_cmp_stmt(
+    input: L10nAssertCmpInput,
+    assert_macro: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
     let left = input.left;
     let right = input.right;
     let message = expand_l10n_expr(L10nInput { key: input.key });
     quote! {
-        ::std::assert_eq!(#left, #right, "{}", #message);
+        #assert_macro(#left, #right, "{}", #message);
     }
 }
 
-pub(crate) fn expand_l10n_assert_ne_stmt(input: L10nAssertNeInput) -> proc_macro2::TokenStream {
-    let left = input.left;
-    let right = input.right;
-    let message = expand_l10n_expr(L10nInput { key: input.key });
-    quote! {
-        ::std::assert_ne!(#left, #right, "{}", #message);
-    }
-}
-
-pub(crate) fn expand_l10n_debug_assert_stmt(input: L10nAssertInput) -> proc_macro2::TokenStream {
+pub fn expand_l10n_debug_assert_stmt(input: L10nAssertInput) -> proc_macro2::TokenStream {
     let cond = input.cond;
     let message = expand_l10n_expr(L10nInput { key: input.key });
     quote! {
@@ -170,29 +164,7 @@ pub(crate) fn expand_l10n_debug_assert_stmt(input: L10nAssertInput) -> proc_macr
     }
 }
 
-pub(crate) fn expand_l10n_debug_assert_eq_stmt(
-    input: L10nAssertEqInput,
-) -> proc_macro2::TokenStream {
-    let left = input.left;
-    let right = input.right;
-    let message = expand_l10n_expr(L10nInput { key: input.key });
-    quote! {
-        ::std::debug_assert_eq!(#left, #right, "{}", #message);
-    }
-}
-
-pub(crate) fn expand_l10n_debug_assert_ne_stmt(
-    input: L10nAssertNeInput,
-) -> proc_macro2::TokenStream {
-    let left = input.left;
-    let right = input.right;
-    let message = expand_l10n_expr(L10nInput { key: input.key });
-    quote! {
-        ::std::debug_assert_ne!(#left, #right, "{}", #message);
-    }
-}
-
-pub(crate) fn expand_f16n_expr(input: F16nInput) -> proc_macro2::TokenStream {
+pub fn expand_f16n_expr(input: F16nInput) -> proc_macro2::TokenStream {
     let args = input.args;
     expand_f16n_with(input.key, &args, |lang, translation, args| {
         quote! {
@@ -201,11 +173,11 @@ pub(crate) fn expand_f16n_expr(input: F16nInput) -> proc_macro2::TokenStream {
     })
 }
 
-pub(crate) fn expand_f16n_args_expr(input: F16nInput) -> proc_macro2::TokenStream {
+pub fn expand_f16n_args_expr(input: F16nInput) -> proc_macro2::TokenStream {
     expand_f16n_expr(input)
 }
 
-pub(crate) fn expand_f16n_print_stmt(
+pub fn expand_f16n_print_stmt(
     input: F16nInput,
     printer: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
@@ -217,7 +189,7 @@ pub(crate) fn expand_f16n_print_stmt(
     })
 }
 
-pub(crate) fn expand_f16n_write_stmt(
+pub fn expand_f16n_write_stmt(
     input: WriteF16nInput,
     writer: proc_macro2::TokenStream,
 ) -> proc_macro2::TokenStream {
@@ -230,7 +202,7 @@ pub(crate) fn expand_f16n_write_stmt(
     })
 }
 
-pub(crate) fn expand_f16n_panic_stmt(input: F16nInput) -> proc_macro2::TokenStream {
+pub fn expand_f16n_panic_stmt(input: F16nInput) -> proc_macro2::TokenStream {
     let args = input.args;
     expand_f16n_with(input.key, &args, |lang, translation, args| {
         quote! {
@@ -239,7 +211,7 @@ pub(crate) fn expand_f16n_panic_stmt(input: F16nInput) -> proc_macro2::TokenStre
     })
 }
 
-pub(crate) fn expand_f16n_assert_stmt(input: F16nAssertInput) -> proc_macro2::TokenStream {
+pub fn expand_f16n_assert_stmt(input: F16nAssertInput) -> proc_macro2::TokenStream {
     let cond = input.cond;
     let args = input.args;
     expand_f16n_with(input.key, &args, move |lang, translation, args| {
@@ -249,60 +221,26 @@ pub(crate) fn expand_f16n_assert_stmt(input: F16nAssertInput) -> proc_macro2::To
     })
 }
 
-pub(crate) fn expand_f16n_assert_eq_stmt(input: F16nAssertEqInput) -> proc_macro2::TokenStream {
+pub fn expand_f16n_assert_cmp_stmt(
+    input: F16nAssertCmpInput,
+    assert_macro: proc_macro2::TokenStream,
+) -> proc_macro2::TokenStream {
     let left = input.left;
     let right = input.right;
     let args = input.args;
     expand_f16n_with(input.key, &args, move |lang, translation, args| {
         quote! {
-            crate::__StaticL10nLang::#lang => { ::std::assert_eq!(#left, #right, #translation, #(#args),*); }
+            crate::__StaticL10nLang::#lang => { #assert_macro(#left, #right, #translation, #(#args),*); }
         }
     })
 }
 
-pub(crate) fn expand_f16n_assert_ne_stmt(input: F16nAssertNeInput) -> proc_macro2::TokenStream {
-    let left = input.left;
-    let right = input.right;
-    let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            crate::__StaticL10nLang::#lang => { ::std::assert_ne!(#left, #right, #translation, #(#args),*); }
-        }
-    })
-}
-
-pub(crate) fn expand_f16n_debug_assert_stmt(input: F16nAssertInput) -> proc_macro2::TokenStream {
+pub fn expand_f16n_debug_assert_stmt(input: F16nAssertInput) -> proc_macro2::TokenStream {
     let cond = input.cond;
     let args = input.args;
     expand_f16n_with(input.key, &args, move |lang, translation, args| {
         quote! {
             crate::__StaticL10nLang::#lang => { ::std::debug_assert!(#cond, #translation, #(#args),*); }
-        }
-    })
-}
-
-pub(crate) fn expand_f16n_debug_assert_eq_stmt(
-    input: F16nAssertEqInput,
-) -> proc_macro2::TokenStream {
-    let left = input.left;
-    let right = input.right;
-    let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            crate::__StaticL10nLang::#lang => { ::std::debug_assert_eq!(#left, #right, #translation, #(#args),*); }
-        }
-    })
-}
-
-pub(crate) fn expand_f16n_debug_assert_ne_stmt(
-    input: F16nAssertNeInput,
-) -> proc_macro2::TokenStream {
-    let left = input.left;
-    let right = input.right;
-    let args = input.args;
-    expand_f16n_with(input.key, &args, move |lang, translation, args| {
-        quote! {
-            crate::__StaticL10nLang::#lang => { ::std::debug_assert_ne!(#left, #right, #translation, #(#args),*); }
         }
     })
 }
