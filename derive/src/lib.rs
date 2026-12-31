@@ -10,7 +10,7 @@ mod translations;
 
 use proc_macro::TokenStream;
 use quote::{quote, quote_spanned};
-use syn::{LitStr, parse_macro_input};
+use syn::{Expr, LitStr, parse_macro_input};
 
 use config::{config, lang_variant, manifest_dir};
 use expand::{
@@ -132,6 +132,35 @@ pub fn lang(item: TokenStream) -> TokenStream {
         {
             let lang: #path = ::std::convert::TryInto::try_into(#lang).unwrap();
             #static_.store(lang as u8,::std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+    .into()
+}
+
+/// Switches the current language from a runtime string without panicking.
+///
+/// Returns `Ok(())` when the language is configured and `Err("unsupported
+/// language")` otherwise, leaving the current language unchanged on error.
+///
+/// ```ignore
+/// static_l10n::try_lang!("zh")?;
+/// ```
+#[proc_macro]
+pub fn try_lang(item: TokenStream) -> TokenStream {
+    let static_ = &*expand::STATICPATH;
+    let path = &*expand::ENUMCLASSPATH;
+    let expr = parse_macro_input!(item as Expr);
+    quote! {
+        {
+            let lang_value = &(#expr);
+            let lang_name: &str = ::std::convert::AsRef::<str>::as_ref(lang_value);
+            match <#path as ::std::convert::TryFrom<&str>>::try_from(lang_name) {
+                ::std::result::Result::Ok(lang) => {
+                    #static_.store(lang as u8, ::std::sync::atomic::Ordering::Relaxed);
+                    ::std::result::Result::Ok(())
+                }
+                ::std::result::Result::Err(err) => ::std::result::Result::Err(err),
+            }
         }
     }
     .into()

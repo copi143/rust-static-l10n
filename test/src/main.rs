@@ -80,6 +80,21 @@ mod tests {
     }
 
     #[test]
+    fn try_lang_macro() {
+        static_l10n::lang!("en");
+        assert!(static_l10n::try_lang!("es").is_ok());
+        assert_eq!(l10n!("Hello, world!"), "¡Hola, mundo!");
+        assert!(static_l10n::try_lang!("xx").is_err());
+        assert_eq!(l10n!("Hello, world!"), "¡Hola, mundo!");
+        let name = String::from("fr");
+        assert!(static_l10n::try_lang!(name).is_ok());
+        assert_eq!(l10n!("Hello, world!"), "Bonjour le monde!");
+        assert!(static_l10n::try_lang!(String::from("zh-cn")).is_ok());
+        assert_eq!(l10n!("Hello, world!"), "你好，世界！");
+        static_l10n::lang!("en");
+    }
+
+    #[test]
     fn f16n_runtime_args() {
         static_l10n::lang!("es");
         let name = String::from("Rust");
