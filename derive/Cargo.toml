@@ -1,6 +1,6 @@
 [package]
 name = "static-l10n"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2024"
 authors = ["copi143 <copi143@outlook.com>"]
 license = "CC0-1.0"
@@ -13,7 +13,7 @@ readme = "README.md"
 proc-macro = true
 
 [dependencies]
-proc-macro2 = "1.0.105"
-quote = "1.0.43"
-syn = { version = "2.0.114", features = ["full"] }
-toml = "0.9.11"
+proc-macro2 = "1.0.113"
+quote = "1.0.47"
+syn = { version = "3.0.14", features = ["full"] }
+toml = "1.2.3"
