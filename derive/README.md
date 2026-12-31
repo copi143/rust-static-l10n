@@ -97,7 +97,7 @@ static_l10n::l10n_println!(greeting."Hello, world!");
 
 ## How It Works
 
-- `main!()` defines a global mutex holding the current language and includes every `.toml` translation file so edits trigger a rebuild. Call it once at crate root.
+- `main!()` defines a global atomic holding the current language and includes every `.toml` translation file so edits trigger a rebuild. Call it once at crate root.
 - `lang!("xx")` switches the current language for subsequent lookups. The language name is validated against `langs` at compile time.
 - `l10n!` looks up a message path and returns the localized `&'static str`.
 - `f16n!` looks up a format string and returns a `String` built with `format!`.

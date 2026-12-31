@@ -1,6 +1,6 @@
 [package]
 name = "static-l10n-test"
-version = "0.0.3"
+version = "0.0.4"
 edition = "2024"
 publish = false
 
@@ -10,4 +10,4 @@ base = "en"
 langs = ["en", "es", { name = "fr", fallback = "en" }, "zh-cn"]
 
 [dependencies]
-static-l10n = { path = "../derive", version = "0.0.3" }
+static-l10n = { path = "../derive", version = "0.0.4" }

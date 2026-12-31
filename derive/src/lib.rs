@@ -19,7 +19,7 @@ use expand::{
     expand_f16n_print_stmt, expand_f16n_write_stmt, expand_l10n_args_expr,
     expand_l10n_assert_cmp_stmt, expand_l10n_assert_stmt, expand_l10n_debug_assert_stmt,
     expand_l10n_expr, expand_l10n_panic_stmt, expand_l10n_print_stmt, expand_l10n_write_stmt,
-    generate_lang_enum, generate_try_from_impl,
+    generate_lang_enum, generate_static_field, generate_try_from_impl,
 };
 use input::{
     F16nAssertCmpInput, F16nAssertInput, F16nInput, L10nAssertCmpInput, L10nAssertInput, L10nInput,
@@ -73,7 +73,7 @@ pub fn debug_print_metadata(item: TokenStream) -> TokenStream {
 ///
 /// Call once at the crate root.
 #[proc_macro]
-pub fn main(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn main(item: TokenStream) -> TokenStream {
     if !item.is_empty() {
         return quote! {
             compile_error!("main does not take any arguments");
@@ -81,26 +81,22 @@ pub fn main(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
         .into();
     }
     let include_paths = list_translate_file_paths();
-    let include_files = include_paths
-        .iter()
-        .map(|path| LitStr::new(path, proc_macro2::Span::call_site()))
-        .map(|path| {
-            quote! {
-                const _: &str = include_str!(#path);
-            }
-        });
+    let include_files = include_paths.iter().map(|path| {
+        let path = LitStr::new(path, proc_macro2::Span::call_site());
+        quote! {
+            /// These imports are in place to ensure that the compilation cache is automatically invalidated whenever an l10n file is modified.
+            const _: &str = include_str!(#path);
+        }
+    });
     let default_variant = lang_variant(&config().base, proc_macro2::Span::call_site());
     let lang_enum = generate_lang_enum();
     let try_from_impl = generate_try_from_impl();
+    let static_field = generate_static_field(default_variant);
     quote! {
         #(#include_files)*
-
         #lang_enum
-
         #try_from_impl
-
-        static __STATIC_L10N_LANG__: ::std::sync::Mutex<__StaticL10nLang> =
-            ::std::sync::Mutex::new(__StaticL10nLang::#default_variant);
+        #static_field
     }
     .into()
 }
@@ -111,7 +107,9 @@ pub fn main(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
 /// static_l10n::lang!("zh");
 /// ```
 #[proc_macro]
-pub fn lang(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn lang(item: TokenStream) -> TokenStream {
+    let static_ = &*expand::STATICPATH;
+    let path = &*expand::ENUMCLASSPATH;
     let lang = parse_macro_input!(item as LitStr);
     let value = lang.value();
     if !config().langs.iter().any(|l| l.name == value) {
@@ -132,9 +130,8 @@ pub fn lang(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
     }
     quote! {
         {
-            let lang: crate::__StaticL10nLang =
-                ::std::convert::TryInto::try_into(#lang).unwrap();
-            *crate::__STATIC_L10N_LANG__.lock().unwrap() = lang;
+            let lang: #path = ::std::convert::TryInto::try_into(#lang).unwrap();
+            #static_.store(lang as u8,::std::sync::atomic::Ordering::Relaxed);
         }
     }
     .into()
@@ -146,7 +143,7 @@ pub fn lang(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
 /// namespace segments: `l10n!("Hello, world!")` or
 /// `l10n!(greeting."Hello, world!")`.
 #[proc_macro]
-pub fn l10n(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn l10n(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as L10nInput);
     expand_l10n_expr(input).into()
 }
@@ -156,14 +153,14 @@ pub fn l10n(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
 /// Supports `f16n!("Hello, {}!", name)` and
 /// `f16n!(greeting."Hello, {}!", name)`.
 #[proc_macro]
-pub fn f16n(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn f16n(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as F16nInput);
     expand_f16n_expr(input).into()
 }
 
 /// Returns `std::fmt::Arguments` for a message path, for use with formatting APIs.
 #[proc_macro]
-pub fn l10n_args(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn l10n_args(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as L10nInput);
     expand_l10n_args_expr(input).into()
 }
@@ -174,7 +171,7 @@ pub fn l10n_args(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
 /// selected per language at runtime, which cannot be stored as
 /// `std::fmt::Arguments`.
 #[proc_macro]
-pub fn f16n_args(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+pub fn f16n_args(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as F16nInput);
     expand_f16n_args_expr(input).into()
 }
@@ -184,7 +181,7 @@ macro_rules! l10n_print_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as L10nInput);
                 expand_l10n_print_stmt(input, $printer).into()
             }
@@ -204,7 +201,7 @@ macro_rules! l10n_write_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as WriteL10nInput);
                 expand_l10n_write_stmt(input, $writer).into()
             }
@@ -222,7 +219,7 @@ macro_rules! l10n_stmt_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as $input);
                 $expand(input).into()
             }
@@ -241,7 +238,7 @@ macro_rules! l10n_assert_cmp_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as L10nAssertCmpInput);
                 expand_l10n_assert_cmp_stmt(input, $assert_macro).into()
             }
@@ -261,7 +258,7 @@ macro_rules! f16n_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as F16nInput);
                 expand_f16n_print_stmt(input, $printer).into()
             }
@@ -281,7 +278,7 @@ macro_rules! f16n_write_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as WriteF16nInput);
                 expand_f16n_write_stmt(input, $writer).into()
             }
@@ -299,7 +296,7 @@ macro_rules! f16n_stmt_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as $input);
                 $expand(input).into()
             }
@@ -318,7 +315,7 @@ macro_rules! f16n_assert_cmp_x {
         $(
             #[doc = $doc]
             #[proc_macro]
-            pub fn $name(item: proc_macro::TokenStream) -> proc_macro::TokenStream {
+            pub fn $name(item: TokenStream) -> TokenStream {
                 let input = parse_macro_input!(item as F16nAssertCmpInput);
                 expand_f16n_assert_cmp_stmt(input, $assert_macro).into()
             }
