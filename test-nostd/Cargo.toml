@@ -1,0 +1,18 @@
+[package]
+name = "static-l10n-nostd-test"
+version = "0.0.7"
+edition = "2024"
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[package.metadata.static-l10n]
+path = "lang"
+base = "en"
+langs = ["en", "es"]
+import_alloc = true
+
+[dependencies]
+static-l10n = { path = "../derive", version = "0.0.7" }

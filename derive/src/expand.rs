@@ -67,7 +67,7 @@ pub fn generate_lang_enum() -> TokenStream {
             fn from_u8(value: u8) -> Self {
                 match value {
                     #(#from_u8_arms,)*
-                    _ => ::std::unreachable!("invalid language discriminant"),
+                    _ => ::core::unreachable!("invalid language discriminant"),
                 }
             }
 
@@ -88,19 +88,19 @@ pub fn generate_try_from_impl() -> TokenStream {
     for lang_config in &config().langs {
         let ident = lang_variant(&lang_config.name, proc_macro2::Span::call_site());
         let lang_name = &lang_config.name;
-        try_from_arms.push(quote! { #lang_name => ::std::result::Result::Ok(Self::#ident) });
+        try_from_arms.push(quote! { #lang_name => ::core::result::Result::Ok(Self::#ident) });
         for alias in &lang_config.aliases {
-            try_from_arms.push(quote! { #alias => ::std::result::Result::Ok(Self::#ident) });
+            try_from_arms.push(quote! { #alias => ::core::result::Result::Ok(Self::#ident) });
         }
     }
     quote! {
-        impl ::std::convert::TryFrom<&str> for #name {
+        impl ::core::convert::TryFrom<&str> for #name {
             type Error = &'static str;
 
-            fn try_from(value: &str) -> ::std::result::Result<Self, Self::Error> {
+            fn try_from(value: &str) -> ::core::result::Result<Self, Self::Error> {
                 match value {
                     #(#try_from_arms,)*
-                    _ => ::std::result::Result::Err("unsupported language"),
+                    _ => ::core::result::Result::Err("unsupported language"),
                 }
             }
         }
@@ -111,7 +111,7 @@ pub fn generate_static_field(default_variant: Ident) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let static_ = &*STATICNAME;
     quote! {
-        static #static_: ::std::sync::atomic::AtomicU8 = ::std::sync::atomic::AtomicU8::new(#path::#default_variant as u8);
+        static #static_: ::core::sync::atomic::AtomicU8 = ::core::sync::atomic::AtomicU8::new(#path::#default_variant as u8);
     }
 }
 
@@ -203,7 +203,7 @@ pub fn expand_l10n_args_expr(input: L10nInput, lang: Option<Expr>) -> TokenStrea
     let path = &*ENUMCLASSPATH;
     expand_l10n_with(input.key, lang, |lang_ident, translation| {
         quote! {
-            #path::#lang_ident => ::std::format_args!(#translation)
+            #path::#lang_ident => ::core::format_args!(#translation)
         }
     })
 }
@@ -240,12 +240,12 @@ pub fn expand_l10n_panic_stmt(input: L10nInput, lang: Option<Expr>) -> TokenStre
     match lang {
         None => expand_l10n_with(input.key, None, |lang_ident, translation| {
             quote! {
-                #path::#lang_ident => ::std::panic!(#translation)
+                #path::#lang_ident => ::core::panic!(#translation)
             }
         }),
         Some(lang) => expand_l10n_panic_with(input.key, lang, |lang_ident, translation| {
             quote! {
-                #path::#lang_ident => ::std::panic!(#translation)
+                #path::#lang_ident => ::core::panic!(#translation)
             }
         }),
     }
@@ -257,14 +257,14 @@ pub fn expand_l10n_assert_stmt(input: L10nAssertInput, lang: Option<Expr>) -> To
         None => {
             let message = expand_l10n_expr(L10nInput { key: input.key }, None);
             quote! {
-                ::std::assert!(#cond, "{}", #message);
+                ::core::assert!(#cond, "{}", #message);
             }
         }
         Some(lang) => {
             let path = &*ENUMCLASSPATH;
             expand_l10n_with(input.key, Some(lang), move |lang_ident, translation| {
                 quote! {
-                    #path::#lang_ident => { ::std::assert!(#cond, "{}", #translation); }
+                    #path::#lang_ident => { ::core::assert!(#cond, "{}", #translation); }
                 }
             })
         }
@@ -302,14 +302,14 @@ pub fn expand_l10n_debug_assert_stmt(input: L10nAssertInput, lang: Option<Expr>)
         None => {
             let message = expand_l10n_expr(L10nInput { key: input.key }, None);
             quote! {
-                ::std::debug_assert!(#cond, "{}", #message);
+                ::core::debug_assert!(#cond, "{}", #message);
             }
         }
         Some(lang) => {
             let path = &*ENUMCLASSPATH;
             expand_l10n_with(input.key, Some(lang), move |lang_ident, translation| {
                 quote! {
-                    #path::#lang_ident => { ::std::debug_assert!(#cond, "{}", #translation); }
+                    #path::#lang_ident => { ::core::debug_assert!(#cond, "{}", #translation); }
                 }
             })
         }
@@ -319,9 +319,14 @@ pub fn expand_l10n_debug_assert_stmt(input: L10nAssertInput, lang: Option<Expr>)
 pub fn expand_f16n_expr(input: F16nInput, lang: Option<Expr>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let args = input.args;
+    let format_macro = if config().import_alloc {
+        quote! { ::__static_l10n_alloc::format! }
+    } else {
+        quote! { ::std::format! }
+    };
     expand_f16n_with(input.key, lang, &args, |lang_ident, translation, args| {
         quote! {
-            #path::#lang_ident => format!(#translation, #(#args),*)
+            #path::#lang_ident => #format_macro(#translation, #(#args),*)
         }
     })
 }
@@ -375,13 +380,13 @@ pub fn expand_f16n_panic_stmt(input: F16nInput, lang: Option<Expr>) -> TokenStre
     match lang {
         None => expand_f16n_with(input.key, None, &args, |lang_ident, translation, args| {
             quote! {
-                #path::#lang_ident => ::std::panic!(#translation, #(#args),*)
+                #path::#lang_ident => ::core::panic!(#translation, #(#args),*)
             }
         }),
         Some(lang) => {
             expand_f16n_panic_with(input.key, lang, &args, |lang_ident, translation, args| {
                 quote! {
-                    #path::#lang_ident => ::std::panic!(#translation, #(#args),*)
+                    #path::#lang_ident => ::core::panic!(#translation, #(#args),*)
                 }
             })
         }
@@ -398,7 +403,7 @@ pub fn expand_f16n_assert_stmt(input: F16nAssertInput, lang: Option<Expr>) -> To
         &args,
         move |lang_ident, translation, args| {
             quote! {
-                #path::#lang_ident => { ::std::assert!(#cond, #translation, #(#args),*); }
+                #path::#lang_ident => { ::core::assert!(#cond, #translation, #(#args),*); }
             }
         },
     )
@@ -435,7 +440,7 @@ pub fn expand_f16n_debug_assert_stmt(input: F16nAssertInput, lang: Option<Expr>)
         &args,
         move |lang_ident, translation, args| {
             quote! {
-                #path::#lang_ident => { ::std::debug_assert!(#cond, #translation, #(#args),*); }
+                #path::#lang_ident => { ::core::debug_assert!(#cond, #translation, #(#args),*); }
             }
         },
     )
@@ -449,12 +454,12 @@ fn expand_match_expr(arms: Vec<TokenStream>, lang: Option<Expr>) -> TokenStream 
             quote! {
                 {
                     let lang_value = &(#lang);
-                    let lang_name: &str = ::std::convert::AsRef::<str>::as_ref(lang_value);
-                    match <#path as ::std::convert::TryFrom<&str>>::try_from(lang_name) {
-                        ::std::result::Result::Ok(lang) => ::std::result::Result::Ok(match lang {
+                    let lang_name: &str = ::core::convert::AsRef::<str>::as_ref(lang_value);
+                    match <#path as ::core::convert::TryFrom<&str>>::try_from(lang_name) {
+                        ::core::result::Result::Ok(lang) => ::core::result::Result::Ok(match lang {
                             #(#arms,)*
                         }),
-                        ::std::result::Result::Err(err) => ::std::result::Result::Err(err),
+                        ::core::result::Result::Err(err) => ::core::result::Result::Err(err),
                     }
                 }
             }
@@ -467,12 +472,12 @@ fn expand_panic_match_expr(arms: Vec<TokenStream>, lang: Expr) -> TokenStream {
     quote! {
         {
             let lang_value = &(#lang);
-            let lang_name: &str = ::std::convert::AsRef::<str>::as_ref(lang_value);
-            match <#path as ::std::convert::TryFrom<&str>>::try_from(lang_name) {
-                ::std::result::Result::Ok(lang) => match lang {
+            let lang_name: &str = ::core::convert::AsRef::<str>::as_ref(lang_value);
+            match <#path as ::core::convert::TryFrom<&str>>::try_from(lang_name) {
+                ::core::result::Result::Ok(lang) => match lang {
                     #(#arms,)*
                 },
-                ::std::result::Result::Err(err) => ::std::result::Result::Err::<(), &'static str>(err),
+                ::core::result::Result::Err(err) => ::core::result::Result::Err::<(), &'static str>(err),
             }
         }
     }
@@ -482,7 +487,7 @@ fn expand_global_match(arms: Vec<TokenStream>) -> TokenStream {
     let path = &*ENUMCLASSPATH;
     let static_ = &*STATICPATH;
     quote! {
-        match #path::from_u8(#static_.load(::std::sync::atomic::Ordering::Relaxed)) {
+        match #path::from_u8(#static_.load(::core::sync::atomic::Ordering::Relaxed)) {
             #(#arms,)*
         }
     }

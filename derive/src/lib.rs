@@ -91,12 +91,21 @@ pub fn main(item: TokenStream) -> TokenStream {
             const _: &str = include_str!(#path);
         }
     });
+    let alloc_import = if config().import_alloc {
+        quote! {
+            #[allow(unused_extern_crates)]
+            extern crate alloc as __static_l10n_alloc;
+        }
+    } else {
+        quote! {}
+    };
     let default_variant = lang_variant(&config().base, proc_macro2::Span::call_site());
     let lang_enum = generate_lang_enum();
     let try_from_impl = generate_try_from_impl();
     let static_field = generate_static_field(default_variant);
     quote! {
         #(#include_files)*
+        #alloc_import
         #lang_enum
         #try_from_impl
         #static_field
@@ -139,8 +148,8 @@ pub fn lang(item: TokenStream) -> TokenStream {
     }
     quote! {
         {
-            let lang: #path = ::std::convert::TryInto::try_into(#lang).unwrap();
-            #static_.store(lang as u8,::std::sync::atomic::Ordering::Relaxed);
+            let lang: #path = ::core::convert::TryInto::try_into(#lang).unwrap();
+            #static_.store(lang as u8,::core::sync::atomic::Ordering::Relaxed);
         }
     }
     .into()
@@ -162,13 +171,13 @@ pub fn try_lang(item: TokenStream) -> TokenStream {
     quote! {
         {
             let lang_value = &(#expr);
-            let lang_name: &str = ::std::convert::AsRef::<str>::as_ref(lang_value);
-            match <#path as ::std::convert::TryFrom<&str>>::try_from(lang_name) {
-                ::std::result::Result::Ok(lang) => {
-                    #static_.store(lang as u8, ::std::sync::atomic::Ordering::Relaxed);
-                    ::std::result::Result::Ok(())
+            let lang_name: &str = ::core::convert::AsRef::<str>::as_ref(lang_value);
+            match <#path as ::core::convert::TryFrom<&str>>::try_from(lang_name) {
+                ::core::result::Result::Ok(lang) => {
+                    #static_.store(lang as u8, ::core::sync::atomic::Ordering::Relaxed);
+                    ::core::result::Result::Ok(())
                 }
-                ::std::result::Result::Err(err) => ::std::result::Result::Err(err),
+                ::core::result::Result::Err(err) => ::core::result::Result::Err(err),
             }
         }
     }
@@ -191,7 +200,7 @@ pub fn current_lang(item: TokenStream) -> TokenStream {
     let path = &*expand::ENUMCLASSPATH;
     let static_ = &*expand::STATICPATH;
     quote! {
-        #path::from_u8(#static_.load(::std::sync::atomic::Ordering::Relaxed)).as_str()
+        #path::from_u8(#static_.load(::core::sync::atomic::Ordering::Relaxed)).as_str()
     }
     .into()
 }
@@ -237,16 +246,16 @@ pub fn f16n_in(item: TokenStream) -> TokenStream {
     expand_f16n_expr(input.rest, Some(input.lang)).into()
 }
 
-/// Returns `std::fmt::Arguments` for a message path, for use with formatting APIs.
+/// Returns `core::fmt::Arguments` for a message path, for use with formatting APIs.
 #[proc_macro]
 pub fn l10n_args(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as L10nInput);
     expand_l10n_args_expr(input, None).into()
 }
 
-/// Returns `std::fmt::Arguments` for a message path in the specified language.
+/// Returns `core::fmt::Arguments` for a message path in the specified language.
 ///
-/// Returns `Result<std::fmt::Arguments<'_>, &'static str>`; an unsupported
+/// Returns `Result<core::fmt::Arguments<'_>, &'static str>`; an unsupported
 /// language returns `Err("unsupported language")`.
 #[proc_macro]
 pub fn l10n_args_in(item: TokenStream) -> TokenStream {
@@ -258,7 +267,7 @@ pub fn l10n_args_in(item: TokenStream) -> TokenStream {
 ///
 /// Unlike `l10n_args!`, this returns `String` because the format string is
 /// selected per language at runtime, which cannot be stored as
-/// `std::fmt::Arguments`.
+/// `core::fmt::Arguments`.
 #[proc_macro]
 pub fn f16n_args(item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as F16nInput);
@@ -323,8 +332,8 @@ macro_rules! l10n_write_x {
 }
 
 l10n_write_x! {
-    l10n_write l10n_write_in "Writes a localized message to a writer." -> quote!(::std::write!)
-    l10n_writeln l10n_writeln_in "Writes a localized message to a writer with a trailing newline." -> quote!(::std::writeln!)
+    l10n_write l10n_write_in "Writes a localized message to a writer." -> quote!(::core::write!)
+    l10n_writeln l10n_writeln_in "Writes a localized message to a writer with a trailing newline." -> quote!(::core::writeln!)
 }
 
 macro_rules! l10n_stmt_x {
@@ -374,10 +383,10 @@ macro_rules! l10n_assert_cmp_x {
 }
 
 l10n_assert_cmp_x! {
-    l10n_assert_eq l10n_assert_eq_in "Asserts equality with a localized message." -> quote!(::std::assert_eq!)
-    l10n_assert_ne l10n_assert_ne_in "Asserts inequality with a localized message." -> quote!(::std::assert_ne!)
-    l10n_debug_assert_eq l10n_debug_assert_eq_in "Debug-asserts equality with a localized message." -> quote!(::std::debug_assert_eq!)
-    l10n_debug_assert_ne l10n_debug_assert_ne_in "Debug-asserts inequality with a localized message." -> quote!(::std::debug_assert_ne!)
+    l10n_assert_eq l10n_assert_eq_in "Asserts equality with a localized message." -> quote!(::core::assert_eq!)
+    l10n_assert_ne l10n_assert_ne_in "Asserts inequality with a localized message." -> quote!(::core::assert_ne!)
+    l10n_debug_assert_eq l10n_debug_assert_eq_in "Debug-asserts equality with a localized message." -> quote!(::core::debug_assert_eq!)
+    l10n_debug_assert_ne l10n_debug_assert_ne_in "Debug-asserts inequality with a localized message." -> quote!(::core::debug_assert_ne!)
 }
 
 macro_rules! f16n_x {
@@ -428,8 +437,8 @@ macro_rules! f16n_write_x {
 }
 
 f16n_write_x! {
-    f16n_write f16n_write_in "Writes a localized formatted message to a writer." -> quote!(::std::write!)
-    f16n_writeln f16n_writeln_in "Writes a localized formatted message to a writer with a trailing newline." -> quote!(::std::writeln!)
+    f16n_write f16n_write_in "Writes a localized formatted message to a writer." -> quote!(::core::write!)
+    f16n_writeln f16n_writeln_in "Writes a localized formatted message to a writer with a trailing newline." -> quote!(::core::writeln!)
 }
 
 macro_rules! f16n_stmt_x {
@@ -479,8 +488,8 @@ macro_rules! f16n_assert_cmp_x {
 }
 
 f16n_assert_cmp_x! {
-    f16n_assert_eq f16n_assert_eq_in "Asserts equality with a localized formatted message." -> quote!(::std::assert_eq!)
-    f16n_assert_ne f16n_assert_ne_in "Asserts inequality with a localized formatted message." -> quote!(::std::assert_ne!)
-    f16n_debug_assert_eq f16n_debug_assert_eq_in "Debug-asserts equality with a localized formatted message." -> quote!(::std::debug_assert_eq!)
-    f16n_debug_assert_ne f16n_debug_assert_ne_in "Debug-asserts inequality with a localized formatted message." -> quote!(::std::debug_assert_ne!)
+    f16n_assert_eq f16n_assert_eq_in "Asserts equality with a localized formatted message." -> quote!(::core::assert_eq!)
+    f16n_assert_ne f16n_assert_ne_in "Asserts inequality with a localized formatted message." -> quote!(::core::assert_ne!)
+    f16n_debug_assert_eq f16n_debug_assert_eq_in "Debug-asserts equality with a localized formatted message." -> quote!(::core::debug_assert_eq!)
+    f16n_debug_assert_ne f16n_debug_assert_ne_in "Debug-asserts inequality with a localized formatted message." -> quote!(::core::debug_assert_ne!)
 }

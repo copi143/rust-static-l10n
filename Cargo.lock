@@ -82,6 +82,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "static-l10n-nostd-test"
+version = "0.0.7"
+dependencies = [
+ "static-l10n",
+]
+
+[[package]]
 name = "static-l10n-test"
 version = "0.0.7"
 dependencies = [

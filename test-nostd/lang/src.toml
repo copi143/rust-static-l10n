@@ -1,0 +1,5 @@
+["Hello, world!"]
+es = "¡Hola, mundo!"
+
+["Hello, {}!"]
+es = "¡Hola, {}!"

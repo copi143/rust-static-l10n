@@ -74,6 +74,16 @@ translations from silently applying to changed copy.
 - A namespaced path that does not exist in any translation file is a compile
   error, which catches typos in the namespace.
 
+## no_std
+
+Generated code uses `core` instead of `std`, so the macros work in `#![no_std]`
+crates. By default `main!()` does not import `alloc` and `f16n!` uses
+`::std::format!`; set `import_alloc = true` in `[package.metadata.static-l10n]`
+to have `main!()` emit `extern crate alloc as __static_l10n_alloc;` and make the
+formatted macros use it. The `print`/`eprint` macros require `std`. The language
+state uses `core::sync::atomic::AtomicU8`, so the target must support 8-bit
+atomics.
+
 ## Rebuild on Translation Changes
 
 `static_l10n::main!()` expands `include_str!` for every `.toml` translation

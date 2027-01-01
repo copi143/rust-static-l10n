@@ -17,7 +17,7 @@ Procedural macros for `static-l10n`.
 - `l10n_write!(writer, "text")` writes a localized string to a writer.
 - `l10n_writeln!(writer, "text")` writes a localized string to a writer with newline.
 - `l10n_panic!("text")` panics with a localized string.
-- `l10n_args!("text")` returns `std::fmt::Arguments` for formatting APIs.
+- `l10n_args!("text")` returns `core::fmt::Arguments` (also available as `std::fmt::Arguments`) for formatting APIs.
 - `l10n_assert!(cond, "text")` asserts a condition with a localized message.
 - `l10n_assert_eq!(left, right, "text")` asserts equality with a localized message.
 - `l10n_assert_ne!(left, right, "text")` asserts inequality with a localized message.
@@ -59,6 +59,7 @@ Add metadata to your crate `Cargo.toml` (this is read at compile time):
 path = "i18n"
 base = "en"
 langs = ["en", { name = "zh", fallback = "en" }, { name = "ja-jp", aliases = ["ja"], fallback = "en" }]
+# import_alloc = true # emit `extern crate alloc as __static_l10n_alloc;` for no_std formatted macros
 ```
 
 Create translation files under the `path` directory. Each file is TOML and can contain multiple message paths:
@@ -138,6 +139,16 @@ language returns `Err` without performing the side effect. `l10n_panic_in!` and
 `f16n_panic_in!` panic with the localized message when the language is valid and
 return `Err` when it is not.
 
+## no_std
+
+The generated code uses `core` instead of `std`:
+
+- `l10n!`, `l10n_args!`, `l10n_write!`/`l10n_writeln!`, `l10n_panic!`, `l10n_assert*!`, `lang!`, `try_lang!`, `current_lang!`, and all `_in!` variants work in `#![no_std]` crates.
+- By default `main!()` does not import `alloc`, and `f16n!`/`f16n_args!` and the other `f16n_*` macros expand to `::std::format!`, so they require `std`. For `#![no_std]` crates that need the formatted macros, set `import_alloc = true` in `[package.metadata.static-l10n]`; `main!()` then emits `extern crate alloc as __static_l10n_alloc;` and the formatted macros use it. Adding your own `extern crate alloc;` is also fine.
+- The `l10n_print*!`, `f16n_print*!`, `l10n_eprint*!`, and `f16n_eprint*!` macros write to stdout/stderr and require `std`.
+- The language state uses `core::sync::atomic::AtomicU8`, so the target must support 8-bit atomics (`target_has_atomic = "8"`).
+- A `#![no_std]` crate still needs a panic handler (and a global allocator if it uses `alloc`) at link time, as usual.
+
 ## Message Paths and Fallback
 
 - `"Hello, world!"` is a single-segment path; `greeting."Hello, world!"` adds a namespace; `ui.button."Open"` nests namespaces.
@@ -157,7 +168,7 @@ return `Err` when it is not.
 - `l10n!` looks up a message path and returns the localized `&'static str`.
 - `l10n_in!` and the other `_in` variants resolve the language from their first argument at runtime and return `Result<_, &'static str>` instead of using the global language.
 - `f16n!` looks up a format string and returns a `String` built with `format!`.
-- `l10n_args!` returns `std::fmt::Arguments` for zero-allocation formatting (use with `write!`, `format!`, etc.).
+- `l10n_args!` returns `core::fmt::Arguments` for zero-allocation formatting (use with `write!`, `format!`, etc.).
 - `f16n_args!` returns a formatted `String`; a runtime-selected format string cannot be stored as `std::fmt::Arguments`.
 
 ## Common Patterns

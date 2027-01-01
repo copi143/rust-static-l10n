@@ -15,6 +15,7 @@ pub struct Config {
     pub path: String,
     pub base: String,
     pub langs: Vec<LangConfig>,
+    pub import_alloc: bool,
 }
 
 impl Config {
@@ -100,7 +101,19 @@ fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
         return Err("`langs` must not be empty".to_string());
     }
 
-    Ok(Config { path, base, langs })
+    let import_alloc = match cfg.get("import_alloc") {
+        Some(value) => value
+            .as_bool()
+            .ok_or_else(|| "`import_alloc` must be a boolean".to_string())?,
+        None => false,
+    };
+
+    Ok(Config {
+        path,
+        base,
+        langs,
+        import_alloc,
+    })
 }
 
 fn validate_config(config: &mut Config) {
