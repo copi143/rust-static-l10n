@@ -44,11 +44,14 @@ pub fn debug_print_metadata(item: TokenStream) -> TokenStream {
     println!("  base: {}", config().base);
     println!("  langs:");
     for lang in &config().langs {
-        if let Some(fallback) = &lang.fallback {
-            println!("    - name: {}, fallback: {}", lang.name, fallback);
-        } else {
-            println!("    - name: {}", lang.name);
+        let mut line = format!("    - name: {}", lang.name);
+        if !lang.aliases.is_empty() {
+            line.push_str(&format!(", aliases: {}", lang.aliases.join(", ")));
         }
+        if let Some(fallback) = &lang.fallback {
+            line.push_str(&format!(", fallback: {}", fallback));
+        }
+        println!("{}", line);
     }
     println!("Loaded translations:");
     let mut paths: Vec<&Vec<String>> = translations().keys().collect();
@@ -112,11 +115,17 @@ pub fn lang(item: TokenStream) -> TokenStream {
     let path = &*expand::ENUMCLASSPATH;
     let lang = parse_macro_input!(item as LitStr);
     let value = lang.value();
-    if !config().langs.iter().any(|l| l.name == value) {
+    if config().resolve_lang(&value).is_none() {
         let expected = config()
             .langs
             .iter()
-            .map(|l| l.name.as_str())
+            .map(|l| {
+                if l.aliases.is_empty() {
+                    l.name.clone()
+                } else {
+                    format!("{} (aliases: {})", l.name, l.aliases.join(", "))
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         let message = format!(

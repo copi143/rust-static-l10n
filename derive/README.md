@@ -57,7 +57,7 @@ Add metadata to your crate `Cargo.toml` (this is read at compile time):
 [package.metadata.static-l10n]
 path = "i18n"
 base = "en"
-langs = ["en", { name = "zh", fallback = "en" }]
+langs = ["en", { name = "zh", fallback = "en" }, { name = "ja-jp", aliases = ["ja"], fallback = "en" }]
 ```
 
 Create translation files under the `path` directory. Each file is TOML and can contain multiple message paths:
@@ -91,6 +91,21 @@ let greeting = static_l10n::l10n!(greeting."Hello, world!");
 let formatted = static_l10n::f16n!(greeting."Hello, {}!", "Rust");
 static_l10n::l10n_println!(greeting."Hello, world!");
 ```
+
+## Language Aliases
+
+A language table in `langs` can declare `aliases = ["ja"]` so the language can
+also be referred to by another name, for example `ja-jp` with alias `ja`.
+Aliases are accepted anywhere a language name is accepted:
+
+- `lang!("ja")`, `try_lang!("ja")`, and the `_in` macros (`l10n_in!("ja", ...)`).
+- TOML translation keys (`ja = "..."` is stored under the canonical `ja-jp`).
+- `fallback = "ja"` and `base = "ja"` are resolved to the canonical name.
+
+Translations are always stored under the canonical name, so defining both the
+canonical name and an alias for the same message is reported as a duplicate
+translation. Aliases must be non-empty and must not conflict with any other
+language name or alias.
 
 ## Explicit Language Variants
 
@@ -126,6 +141,7 @@ return `Err` when it is not.
 
 - `"Hello, world!"` is a single-segment path; `greeting."Hello, world!"` adds a namespace; `ui.button."Open"` nests namespaces.
 - Namespace segments are Rust identifiers (keywords are allowed, e.g. `type."Kind"`).
+- Language names can have aliases declared with `aliases = [...]`; aliases work in `lang!`, `try_lang!`, `_in` macros, TOML keys, `base`, and `fallback`.
 - The base-language text comes from the literal in the macro call and is not read from TOML. Defining the base language in TOML is a compile error.
 - Grepping the base text finds both the macro call and the TOML table header. Changing the base text changes the lookup path, so the build fails until the TOML header is renamed.
 - Languages with `fallback` fall back along the chain when a translation is missing; falling back to the base language uses the literal text. Missing translations without a usable fallback produce a compile error listing the missing languages.

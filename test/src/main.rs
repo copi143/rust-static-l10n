@@ -204,6 +204,26 @@ mod tests {
     }
 
     #[test]
+    fn language_aliases() {
+        static_l10n::lang!("ja");
+        assert_eq!(l10n!("Hello, world!"), "こんにちは、世界！");
+        assert_eq!(f16n!("Hello, {}!", "Rust"), "こんにちは、Rust！");
+        assert_eq!(l10n!(greeting."Hello, world!"), "挨拶：こんにちは、世界！");
+        assert_eq!(l10n!(ui.button."Open"), "Open");
+        assert!(static_l10n::try_lang!("ja").is_ok());
+        assert_eq!(l10n!("Hello, world!"), "こんにちは、世界！");
+        assert_eq!(
+            static_l10n::l10n_in!("ja", "Hello, world!").unwrap(),
+            "こんにちは、世界！"
+        );
+        assert_eq!(
+            static_l10n::l10n_in!("ja-jp", "Hello, world!").unwrap(),
+            "こんにちは、世界！"
+        );
+        static_l10n::lang!("en");
+    }
+
+    #[test]
     fn f16n_runtime_args() {
         static_l10n::lang!("es");
         let name = String::from("Rust");

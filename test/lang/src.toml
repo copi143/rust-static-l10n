@@ -2,11 +2,13 @@
 zh-cn = "你好，世界！"
 es = "¡Hola, mundo!"
 fr = "Bonjour le monde!"
+ja-jp = "こんにちは、世界！"
 
 ["Hello, {}!"]
 zh-cn = "你好，{}！"
 es = "¡Hola, {}!"
 fr = "Bonjour, {}!"
+ja = "こんにちは、{}！"
 
 ["Hello, {name}!"]
 zh-cn = "你好，{name}！"
@@ -17,6 +19,7 @@ fr = "Bonjour, {name}!"
 zh-cn = "问候：你好，世界！"
 es = "Saludo: ¡Hola, mundo!"
 fr = "Salutation : Bonjour le monde !"
+ja = "挨拶：こんにちは、世界！"
 
 [greeting."Hello, {}!"]
 zh-cn = "问候：你好，{}！"

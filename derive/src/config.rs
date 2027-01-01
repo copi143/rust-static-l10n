@@ -7,6 +7,7 @@ use syn::Ident;
 
 pub struct LangConfig {
     pub name: String,
+    pub aliases: Vec<String>,
     pub fallback: Option<String>,
 }
 
@@ -14,6 +15,18 @@ pub struct Config {
     pub path: String,
     pub base: String,
     pub langs: Vec<LangConfig>,
+}
+
+impl Config {
+    pub fn resolve_lang(&self, name: &str) -> Option<&LangConfig> {
+        self.langs
+            .iter()
+            .find(|lang| lang.name == name || lang.aliases.iter().any(|alias| alias == name))
+    }
+
+    pub fn resolve_lang_name(&self, name: &str) -> Option<&str> {
+        self.resolve_lang(name).map(|lang| lang.name.as_str())
+    }
 }
 
 fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
@@ -40,6 +53,7 @@ fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
         if let Some(name) = lang.as_str() {
             langs.push(LangConfig {
                 name: name.to_string(),
+                aliases: Vec::new(),
                 fallback: None,
             });
         } else if let Some(table) = lang.as_table() {
@@ -48,6 +62,19 @@ fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
                 .and_then(|value| value.as_str())
                 .ok_or_else(|| format!("`langs[{index}]` is missing string field `name`"))?
                 .to_string();
+            let aliases = match table.get("aliases") {
+                Some(value) => value
+                    .as_array()
+                    .ok_or_else(|| format!("`langs[{index}].aliases` must be an array of strings"))?
+                    .iter()
+                    .map(|alias| {
+                        alias.as_str().map(str::to_string).ok_or_else(|| {
+                            format!("`langs[{index}].aliases` must be an array of strings")
+                        })
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+                None => Vec::new(),
+            };
             let fallback = match table.get("fallback") {
                 Some(value) => Some(
                     value
@@ -57,10 +84,14 @@ fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
                 ),
                 None => None,
             };
-            langs.push(LangConfig { name, fallback });
+            langs.push(LangConfig {
+                name,
+                aliases,
+                fallback,
+            });
         } else {
             return Err(format!(
-                "`langs[{index}]` must be a string or a table with `name` and optional `fallback`"
+                "`langs[{index}]` must be a string or a table with `name` and optional `aliases`/`fallback`"
             ));
         }
     }
@@ -72,18 +103,36 @@ fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
     Ok(Config { path, base, langs })
 }
 
-fn validate_config(config: &Config) {
-    if !config.langs.iter().any(|lang| lang.name == config.base) {
-        panic!("Base language '{}' must be listed in `langs`", config.base);
+fn validate_config(config: &mut Config) {
+    let mut identifiers: Vec<(&str, &str)> = Vec::new();
+    for lang in &config.langs {
+        identifiers.push((&lang.name, &lang.name));
+        for alias in &lang.aliases {
+            if alias.is_empty() {
+                panic!("Language '{}' has an empty alias in `langs`", lang.name);
+            }
+            identifiers.push((alias, &lang.name));
+        }
+    }
+    for (index, (identifier, owner)) in identifiers.iter().enumerate() {
+        if let Some((_, previous_owner)) = identifiers[..index]
+            .iter()
+            .find(|(previous, _)| previous == identifier)
+        {
+            if previous_owner == owner {
+                panic!(
+                    "Duplicate language or alias '{}' for '{}' in `langs`",
+                    identifier, owner
+                );
+            }
+            panic!(
+                "Language or alias '{}' for '{}' conflicts with '{}' in `langs`",
+                identifier, owner, previous_owner
+            );
+        }
     }
 
     for (index, lang) in config.langs.iter().enumerate() {
-        if config.langs[..index]
-            .iter()
-            .any(|other| other.name == lang.name)
-        {
-            panic!("Duplicate language '{}' in `langs`", lang.name);
-        }
         let variant = lang_ident(&lang.name);
         if let Some(previous) = config.langs[..index]
             .iter()
@@ -102,15 +151,29 @@ fn validate_config(config: &Config) {
         }
     }
 
-    for lang in &config.langs {
-        if let Some(fallback) = &lang.fallback
-            && !config.langs.iter().any(|other| &other.name == fallback)
-        {
-            panic!(
-                "Language '{}' falls back to unknown language '{}'",
-                lang.name, fallback
-            );
-        }
+    let base = match config.resolve_lang_name(&config.base) {
+        Some(name) => name.to_string(),
+        None => panic!("Base language '{}' must be listed in `langs`", config.base),
+    };
+    config.base = base;
+
+    let resolved_fallbacks: Vec<Option<String>> = config
+        .langs
+        .iter()
+        .map(|lang| {
+            lang.fallback
+                .as_ref()
+                .map(|fallback| match config.resolve_lang_name(fallback) {
+                    Some(name) => name.to_string(),
+                    None => panic!(
+                        "Language '{}' falls back to unknown language '{}'",
+                        lang.name, fallback
+                    ),
+                })
+        })
+        .collect();
+    for (lang, fallback) in config.langs.iter_mut().zip(resolved_fallbacks) {
+        lang.fallback = fallback;
     }
 
     for lang in &config.langs {
@@ -145,9 +208,9 @@ fn get_metadata() -> Config {
         .expect(
             "static-l10n metadata not found in Cargo.toml under [package.metadata.static-l10n]",
         );
-    let config = parse_metadata(cfg)
+    let mut config = parse_metadata(cfg)
         .unwrap_or_else(|err| panic!("Invalid [package.metadata.static-l10n]: {}", err));
-    validate_config(&config);
+    validate_config(&mut config);
     config
 }
 

@@ -19,8 +19,12 @@ Add metadata in your crate's `Cargo.toml`:
 [package.metadata.static-l10n]
 path = "i18n"
 base = "en"
-langs = ["en", { name = "zh", fallback = "en" }]
+langs = ["en", { name = "zh", fallback = "en" }, { name = "ja-jp", aliases = ["ja"], fallback = "en" }]
 ```
+
+A language table can declare `aliases = [...]`; aliases are accepted by
+`lang!`, `try_lang!`, the `_in` macros, TOML translation keys, `base`, and
+`fallback`, and resolve to the canonical language name.
 
 Put translations under the `path` directory (TOML). A message is addressed by
 a path whose final segment is the base-language text, optionally preceded by

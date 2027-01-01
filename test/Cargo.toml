@@ -1,13 +1,21 @@
 [package]
 name = "static-l10n-test"
-version = "0.0.5"
+version = "0.0.6"
 edition = "2024"
 publish = false
 
 [package.metadata.static-l10n]
 path = "lang"
 base = "en"
-langs = ["en", "es", { name = "fr", fallback = "en" }, "zh-cn"]
+langs = [
+  "en",
+  "es",
+  { name = "fr", fallback = "en" },
+  "zh-cn",
+  { name = "ja-jp", aliases = [
+    "ja",
+  ], fallback = "en" },
+]
 
 [dependencies]
-static-l10n = { path = "../derive", version = "0.0.5" }
+static-l10n = { path = "../derive", version = "0.0.6" }

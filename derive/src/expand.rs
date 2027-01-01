@@ -68,15 +68,15 @@ pub fn generate_lang_enum() -> TokenStream {
 
 pub fn generate_try_from_impl() -> TokenStream {
     let name = &*ENUMCLASSNAME;
-    let try_from_arms: Vec<_> = config()
-        .langs
-        .iter()
-        .map(|lang_config| {
-            let name = &lang_config.name;
-            let ident = lang_variant(&lang_config.name, proc_macro2::Span::call_site());
-            quote! { #name => ::std::result::Result::Ok(Self::#ident) }
-        })
-        .collect();
+    let mut try_from_arms = Vec::new();
+    for lang_config in &config().langs {
+        let ident = lang_variant(&lang_config.name, proc_macro2::Span::call_site());
+        let lang_name = &lang_config.name;
+        try_from_arms.push(quote! { #lang_name => ::std::result::Result::Ok(Self::#ident) });
+        for alias in &lang_config.aliases {
+            try_from_arms.push(quote! { #alias => ::std::result::Result::Ok(Self::#ident) });
+        }
+    }
     quote! {
         impl ::std::convert::TryFrom<&str> for #name {
             type Error = &'static str;

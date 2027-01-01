@@ -136,15 +136,7 @@ fn collect_translations(
         let Some(translation) = value.as_str() else {
             unreachable!();
         };
-        if lang == &config().base {
-            panic!(
-                "Base language '{}' must not be defined in TOML (file '{}', key {}); base text comes from the macro string literal",
-                config().base,
-                file_path,
-                format_path(path)
-            );
-        }
-        if !config().langs.iter().any(|l| &l.name == lang) {
+        let Some(canonical) = config().resolve_lang_name(lang) else {
             let expected = config()
                 .langs
                 .iter()
@@ -158,16 +150,24 @@ fn collect_translations(
                 file_path,
                 expected
             );
+        };
+        if canonical == config().base {
+            panic!(
+                "Base language '{}' must not be defined in TOML (file '{}', key {}); base text comes from the macro string literal",
+                config().base,
+                file_path,
+                format_path(path)
+            );
         }
         let entry = translations.entry(path.clone()).or_default();
         if entry
-            .insert(lang.clone(), translation.to_string())
+            .insert(canonical.to_string(), translation.to_string())
             .is_some()
         {
             panic!(
                 "Duplicate translation for {} and language '{}' in file '{}'",
                 format_path(path),
-                lang,
+                canonical,
                 file_path
             );
         }
