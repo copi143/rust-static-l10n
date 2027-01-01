@@ -224,6 +224,17 @@ mod tests {
     }
 
     #[test]
+    fn current_lang_macro() {
+        static_l10n::lang!("en");
+        assert_eq!(static_l10n::current_lang!(), "en");
+        static_l10n::lang!("zh-cn");
+        assert_eq!(static_l10n::current_lang!(), "zh-cn");
+        assert!(static_l10n::try_lang!("ja").is_ok());
+        assert_eq!(static_l10n::current_lang!(), "ja-jp");
+        static_l10n::lang!("en");
+    }
+
+    #[test]
     fn f16n_runtime_args() {
         static_l10n::lang!("es");
         let name = String::from("Rust");

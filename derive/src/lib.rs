@@ -175,6 +175,27 @@ pub fn try_lang(item: TokenStream) -> TokenStream {
     .into()
 }
 
+/// Returns the current language name as a canonical string.
+///
+/// ```ignore
+/// let lang = static_l10n::current_lang!();
+/// ```
+#[proc_macro]
+pub fn current_lang(item: TokenStream) -> TokenStream {
+    if !item.is_empty() {
+        return quote! {
+            compile_error!("current_lang does not take any arguments");
+        }
+        .into();
+    }
+    let path = &*expand::ENUMCLASSPATH;
+    let static_ = &*expand::STATICPATH;
+    quote! {
+        #path::from_u8(#static_.load(::std::sync::atomic::Ordering::Relaxed)).as_str()
+    }
+    .into()
+}
+
 /// Returns the localized string for a message path.
 ///
 /// The base-language text is the final string literal, optionally preceded by

@@ -7,6 +7,7 @@ Procedural macros for `static-l10n`.
 - `main!()` initializes the language state with the default (`base`) language.
 - `lang!("xx")` switches the current language. The name must be listed in `langs`.
 - `try_lang!(expr)` switches the current language from a runtime string, returning `Result<(), &'static str>` and leaving the current language unchanged on error.
+- `current_lang!()` returns the current language name as a canonical `&'static str`.
 - `l10n!("text")` / `l10n!(namespace."text")` returns a localized string.
 - `f16n!("fmt: {}", arg)` / `f16n!(namespace."fmt: {}", arg)` returns a localized formatted string.
 - `l10n_print!("text")` prints a localized string.
@@ -152,6 +153,7 @@ return `Err` when it is not.
 - `main!()` defines a global atomic holding the current language and includes every `.toml` translation file so edits trigger a rebuild. Call it once at crate root.
 - `lang!("xx")` switches the current language for subsequent lookups. The language name is validated against `langs` at compile time.
 - `try_lang!(expr)` switches the language from a runtime string; unsupported names return an error and leave the current language unchanged.
+- `current_lang!()` reads the global atomic and returns the canonical language name (aliases resolve to the canonical name).
 - `l10n!` looks up a message path and returns the localized `&'static str`.
 - `l10n_in!` and the other `_in` variants resolve the language from their first argument at runtime and return `Result<_, &'static str>` instead of using the global language.
 - `f16n!` looks up a format string and returns a `String` built with `format!`.

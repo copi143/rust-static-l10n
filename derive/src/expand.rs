@@ -45,6 +45,14 @@ pub fn generate_lang_enum() -> TokenStream {
             quote! { #index => Self::#ident }
         })
         .collect();
+    let as_str_arms: Vec<_> = langs
+        .iter()
+        .map(|lang_config| {
+            let ident = lang_variant(&lang_config.name, proc_macro2::Span::call_site());
+            let lang_name = &lang_config.name;
+            quote! { Self::#ident => #lang_name }
+        })
+        .collect();
     quote! {
         #[repr(u8)]
         #[allow(non_camel_case_types)]
@@ -60,6 +68,14 @@ pub fn generate_lang_enum() -> TokenStream {
                 match value {
                     #(#from_u8_arms,)*
                     _ => ::std::unreachable!("invalid language discriminant"),
+                }
+            }
+
+            #[inline]
+            #[allow(dead_code)]
+            fn as_str(self) -> &'static str {
+                match self {
+                    #(#as_str_arms,)*
                 }
             }
         }
