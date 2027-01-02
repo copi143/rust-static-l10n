@@ -1,6 +1,6 @@
 [package]
 name = "static-l10n-nostd-test"
-version = "0.0.8"
+version = "0.0.9"
 edition = "2024"
 publish = false
 
@@ -15,4 +15,4 @@ langs = ["en", "es"]
 import_alloc = true
 
 [dependencies]
-static-l10n = { path = "../derive", version = "0.0.8" }
+static-l10n = { path = "../derive", version = "0.0.9" }

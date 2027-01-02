@@ -8,6 +8,7 @@ pub fn check() -> bool {
     let _ = static_l10n::try_lang!("en");
     let _ = static_l10n::current_lang!();
     let _ = static_l10n::l10n!("Hello, world!");
+    let _ = static_l10n::l10n!("no_std only");
     let _ = static_l10n::l10n_in!("es", "Hello, world!");
     let _ = static_l10n::l10n_args!("Hello, world!");
     let _ = static_l10n::l10n_args_in!("es", "Hello, world!");

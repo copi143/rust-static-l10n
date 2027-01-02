@@ -3,3 +3,6 @@ es = "¡Hola, mundo!"
 
 ["Hello, {}!"]
 es = "¡Hola, {}!"
+
+["no_std only"]
+es = "Solo no_std"

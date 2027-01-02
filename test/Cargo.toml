@@ -1,6 +1,6 @@
 [package]
 name = "static-l10n-test"
-version = "0.0.8"
+version = "0.0.9"
 edition = "2024"
 publish = false
 
@@ -22,4 +22,4 @@ eprint_macro = "crate::test_eprint"
 eprintln_macro = "crate::test_eprintln"
 
 [dependencies]
-static-l10n = { path = "../derive", version = "0.0.8" }
+static-l10n = { path = "../derive", version = "0.0.9" }

@@ -4,19 +4,27 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, Mutex};
 
-use crate::config::{config, translation_path};
+use crate::config::{Config, config, config_for, manifest_dir, translation_path_for};
 
 pub type TranslationMap = HashMap<Vec<String>, HashMap<String, String>>;
-static TRANSLATIONS: OnceLock<TranslationMap> = OnceLock::new();
+static TRANSLATIONS: LazyLock<Mutex<HashMap<String, &'static TranslationMap>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn translations() -> &'static TranslationMap {
-    TRANSLATIONS.get_or_init(parse_translations)
+    let manifest_dir = manifest_dir();
+    if let Some(translations) = TRANSLATIONS.lock().unwrap().get(&manifest_dir) {
+        return translations;
+    }
+    let translations: &'static TranslationMap =
+        Box::leak(Box::new(parse_translations(&manifest_dir)));
+    let mut cache = TRANSLATIONS.lock().unwrap();
+    cache.entry(manifest_dir).or_insert(translations)
 }
 
-fn read_translate_files() -> Vec<(String, String)> {
-    let file_paths = list_translate_file_paths();
+fn read_translate_files(manifest_dir: &str) -> Vec<(String, String)> {
+    let file_paths = list_translate_file_paths_in(manifest_dir);
     let mut files = Vec::new();
     for path in file_paths {
         let content = fs::read_to_string(&path)
@@ -27,9 +35,13 @@ fn read_translate_files() -> Vec<(String, String)> {
 }
 
 pub fn list_translate_file_paths() -> Vec<String> {
+    list_translate_file_paths_in(&manifest_dir())
+}
+
+fn list_translate_file_paths_in(manifest_dir: &str) -> Vec<String> {
     let mut files = Vec::new();
 
-    let base_path = Path::new(translation_path()).to_path_buf();
+    let base_path = Path::new(&translation_path_for(manifest_dir)).to_path_buf();
     if !base_path.exists() || !base_path.is_dir() {
         return files;
     }
@@ -56,8 +68,9 @@ pub fn list_translate_file_paths() -> Vec<String> {
     files
 }
 
-fn parse_translations() -> TranslationMap {
-    let files = read_translate_files();
+fn parse_translations(manifest_dir: &str) -> TranslationMap {
+    let files = read_translate_files(manifest_dir);
+    let config = config_for(manifest_dir);
     let mut translations = TranslationMap::new();
 
     for (file_path, content) in files {
@@ -79,7 +92,7 @@ fn parse_translations() -> TranslationMap {
                 );
             };
             let mut path = vec![key.clone()];
-            collect_translations(&file_path, subtable, &mut path, &mut translations);
+            collect_translations(config, &file_path, subtable, &mut path, &mut translations);
         }
     }
 
@@ -87,6 +100,7 @@ fn parse_translations() -> TranslationMap {
 }
 
 fn collect_translations(
+    config: &Config,
     file_path: &str,
     table: &toml::Table,
     path: &mut Vec<String>,
@@ -126,7 +140,7 @@ fn collect_translations(
                 unreachable!();
             };
             path.push(segment.clone());
-            collect_translations(file_path, subtable, path, translations);
+            collect_translations(config, file_path, subtable, path, translations);
             path.pop();
         }
         return;
@@ -136,8 +150,8 @@ fn collect_translations(
         let Some(translation) = value.as_str() else {
             unreachable!();
         };
-        let Some(canonical) = config().resolve_lang_name(lang) else {
-            let expected = config()
+        let Some(canonical) = config.resolve_lang_name(lang) else {
+            let expected = config
                 .langs
                 .iter()
                 .map(|l| l.name.as_str())
@@ -151,10 +165,10 @@ fn collect_translations(
                 expected
             );
         };
-        if canonical == config().base {
+        if canonical == config.base {
             panic!(
                 "Base language '{}' must not be defined in TOML (file '{}', key {}); base text comes from the macro string literal",
-                config().base,
+                config.base,
                 file_path,
                 format_path(path)
             );

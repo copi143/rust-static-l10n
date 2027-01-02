@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "static-l10n"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -83,14 +83,14 @@ dependencies = [
 
 [[package]]
 name = "static-l10n-nostd-test"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "static-l10n",
 ]
 
 [[package]]
 name = "static-l10n-test"
-version = "0.0.8"
+version = "0.0.9"
 dependencies = [
  "static-l10n",
 ]

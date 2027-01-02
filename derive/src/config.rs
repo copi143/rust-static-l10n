@@ -1,8 +1,9 @@
 //! Crate metadata parsing, validation, and cached configuration.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use std::sync::{LazyLock, OnceLock};
+use std::sync::{LazyLock, Mutex};
 use syn::Ident;
 
 pub struct LangConfig {
@@ -236,8 +237,8 @@ fn validate_config(config: &mut Config) {
     }
 }
 
-fn get_metadata() -> Config {
-    let manifest_path = Path::new(&*MANIFEST_DIR).join("Cargo.toml");
+fn get_metadata(manifest_dir: &str) -> Config {
+    let manifest_path = Path::new(manifest_dir).join("Cargo.toml");
     let manifest_content = fs::read_to_string(&manifest_path)
         .unwrap_or_else(|err| panic!("Failed to read '{}': {}", manifest_path.display(), err));
     let manifest = toml::from_str::<toml::Value>(&manifest_content)
@@ -256,24 +257,32 @@ fn get_metadata() -> Config {
     config
 }
 
-static MANIFEST_DIR: LazyLock<String> =
-    LazyLock::new(|| std::env::var("CARGO_MANIFEST_DIR").unwrap());
-static CONFIG: OnceLock<Config> = OnceLock::new();
-static TRANSLATION_PATH: OnceLock<String> = OnceLock::new();
+static CONFIGS: LazyLock<Mutex<HashMap<String, &'static Config>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+pub fn manifest_dir() -> String {
+    std::env::var("CARGO_MANIFEST_DIR")
+        .expect("CARGO_MANIFEST_DIR is not set; static-l10n requires Cargo or rust-analyzer")
+}
+
+pub fn config_for(manifest_dir: &str) -> &'static Config {
+    if let Some(config) = CONFIGS.lock().unwrap().get(manifest_dir) {
+        return config;
+    }
+    let config: &'static Config = Box::leak(Box::new(get_metadata(manifest_dir)));
+    let mut configs = CONFIGS.lock().unwrap();
+    configs.entry(manifest_dir.to_string()).or_insert(config)
+}
 
 pub fn config() -> &'static Config {
-    CONFIG.get_or_init(get_metadata)
+    config_for(&manifest_dir())
 }
 
-pub fn manifest_dir() -> &'static str {
-    MANIFEST_DIR.as_str()
-}
-
-pub fn translation_path() -> &'static str {
-    TRANSLATION_PATH.get_or_init(|| {
-        let base_path = Path::new(&*MANIFEST_DIR).join(&config().path);
-        base_path.to_string_lossy().to_string()
-    })
+pub fn translation_path_for(manifest_dir: &str) -> String {
+    Path::new(manifest_dir)
+        .join(&config_for(manifest_dir).path)
+        .to_string_lossy()
+        .to_string()
 }
 
 pub fn lang_ident(name: &str) -> String {
