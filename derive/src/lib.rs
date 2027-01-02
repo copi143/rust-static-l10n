@@ -27,6 +27,11 @@ use input::{
 };
 use translations::{format_path, list_translate_file_paths, translations};
 
+fn macro_tokens(path: &str) -> proc_macro2::TokenStream {
+    let path = syn::parse_str::<syn::Path>(path).expect("validated macro path");
+    quote! { #path! }
+}
+
 /// Prints the resolved metadata and all loaded translations at compile time.
 #[proc_macro]
 pub fn debug_print_metadata(item: TokenStream) -> TokenStream {
@@ -305,10 +310,10 @@ macro_rules! l10n_print_x {
 }
 
 l10n_print_x! {
-    l10n_print l10n_print_in "Prints a localized message to stdout without a trailing newline." -> quote!(::std::print!)
-    l10n_println l10n_println_in "Prints a localized message to stdout with a trailing newline." -> quote!(::std::println!)
-    l10n_eprint l10n_eprint_in "Prints a localized message to stderr without a trailing newline." -> quote!(::std::eprint!)
-    l10n_eprintln l10n_eprintln_in "Prints a localized message to stderr with a trailing newline." -> quote!(::std::eprintln!)
+    l10n_print l10n_print_in "Prints a localized message to stdout without a trailing newline." -> macro_tokens(&config().print_macro)
+    l10n_println l10n_println_in "Prints a localized message to stdout with a trailing newline." -> macro_tokens(&config().println_macro)
+    l10n_eprint l10n_eprint_in "Prints a localized message to stderr without a trailing newline." -> macro_tokens(&config().eprint_macro)
+    l10n_eprintln l10n_eprintln_in "Prints a localized message to stderr with a trailing newline." -> macro_tokens(&config().eprintln_macro)
 }
 
 macro_rules! l10n_write_x {
@@ -410,10 +415,10 @@ macro_rules! f16n_x {
 }
 
 f16n_x! {
-    f16n_print f16n_print_in "Prints a localized formatted message to stdout without a trailing newline." -> quote!(::std::print!)
-    f16n_println f16n_println_in "Prints a localized formatted message to stdout with a trailing newline." -> quote!(::std::println!)
-    f16n_eprint f16n_eprint_in "Prints a localized formatted message to stderr without a trailing newline." -> quote!(::std::eprint!)
-    f16n_eprintln f16n_eprintln_in "Prints a localized formatted message to stderr with a trailing newline." -> quote!(::std::eprintln!)
+    f16n_print f16n_print_in "Prints a localized formatted message to stdout without a trailing newline." -> macro_tokens(&config().print_macro)
+    f16n_println f16n_println_in "Prints a localized formatted message to stdout with a trailing newline." -> macro_tokens(&config().println_macro)
+    f16n_eprint f16n_eprint_in "Prints a localized formatted message to stderr without a trailing newline." -> macro_tokens(&config().eprint_macro)
+    f16n_eprintln f16n_eprintln_in "Prints a localized formatted message to stderr with a trailing newline." -> macro_tokens(&config().eprintln_macro)
 }
 
 macro_rules! f16n_write_x {

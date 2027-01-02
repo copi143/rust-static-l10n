@@ -60,6 +60,10 @@ path = "i18n"
 base = "en"
 langs = ["en", { name = "zh", fallback = "en" }, { name = "ja-jp", aliases = ["ja"], fallback = "en" }]
 # import_alloc = true # emit `extern crate alloc as __static_l10n_alloc;` for no_std formatted macros
+# print_macro = "my_print" # defaults to `::std::print`
+# println_macro = "my_println" # defaults to `::std::println`
+# eprint_macro = "my_eprint" # defaults to `::std::eprint`
+# eprintln_macro = "my_eprintln" # defaults to `::std::eprintln`
 ```
 
 Create translation files under the `path` directory. Each file is TOML and can contain multiple message paths:
@@ -139,13 +143,35 @@ language returns `Err` without performing the side effect. `l10n_panic_in!` and
 `f16n_panic_in!` panic with the localized message when the language is valid and
 return `Err` when it is not.
 
+## Custom Print Macros
+
+The `l10n_print*!`, `f16n_print*!`, `l10n_eprint*!`, and `f16n_eprint*!` macros
+expand to `::std::print!`, `::std::println!`, `::std::eprint!`, and
+`::std::eprintln!` by default. You can redirect them to custom macros with the
+`print_macro`, `println_macro`, `eprint_macro`, and `eprintln_macro` metadata
+options:
+
+```toml
+[package.metadata.static-l10n]
+print_macro = "my_print"
+println_macro = "my_println"
+eprint_macro = "my_eprint"
+eprintln_macro = "my_eprintln"
+```
+
+Each value is a macro path (with or without a trailing `!`), for example
+`"my_print"`, `"crate::io::println"`, or `"defmt::println"`. The custom macro is
+called with the same arguments as the standard macro: `my_println!("text")` for
+`l10n_println!` and `my_println!("fmt {}", arg)` for `f16n_println!`. This is
+useful for `#![no_std]` logging or routing output through a custom logger.
+
 ## no_std
 
 The generated code uses `core` instead of `std`:
 
 - `l10n!`, `l10n_args!`, `l10n_write!`/`l10n_writeln!`, `l10n_panic!`, `l10n_assert*!`, `lang!`, `try_lang!`, `current_lang!`, and all `_in!` variants work in `#![no_std]` crates.
 - By default `main!()` does not import `alloc`, and `f16n!`/`f16n_args!` and the other `f16n_*` macros expand to `::std::format!`, so they require `std`. For `#![no_std]` crates that need the formatted macros, set `import_alloc = true` in `[package.metadata.static-l10n]`; `main!()` then emits `extern crate alloc as __static_l10n_alloc;` and the formatted macros use it. Adding your own `extern crate alloc;` is also fine.
-- The `l10n_print*!`, `f16n_print*!`, `l10n_eprint*!`, and `f16n_eprint*!` macros write to stdout/stderr and require `std`.
+- The `l10n_print*!`, `f16n_print*!`, `l10n_eprint*!`, and `f16n_eprint*!` macros write to stdout/stderr and require `std` by default; in `#![no_std]` crates, redirect them to custom macros with the `*_macro` options described in [Custom Print Macros](#custom-print-macros).
 - The language state uses `core::sync::atomic::AtomicU8`, so the target must support 8-bit atomics (`target_has_atomic = "8"`).
 - A `#![no_std]` crate still needs a panic handler (and a global allocator if it uses `alloc`) at link time, as usual.
 

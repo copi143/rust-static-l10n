@@ -2,6 +2,48 @@ use static_l10n::{f16n, l10n};
 
 static_l10n::main!();
 
+pub static PRINT_OUTPUT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+#[macro_export]
+macro_rules! test_print {
+    ($($arg:tt)*) => {{
+        use std::fmt::Write as _;
+        let mut out = $crate::PRINT_OUTPUT.lock().unwrap();
+        let _ = write!(out, "P:");
+        let _ = write!(out, $($arg)*);
+    }};
+}
+
+#[macro_export]
+macro_rules! test_println {
+    ($($arg:tt)*) => {{
+        use std::fmt::Write as _;
+        let mut out = $crate::PRINT_OUTPUT.lock().unwrap();
+        let _ = write!(out, "PL:");
+        let _ = writeln!(out, $($arg)*);
+    }};
+}
+
+#[macro_export]
+macro_rules! test_eprint {
+    ($($arg:tt)*) => {{
+        use std::fmt::Write as _;
+        let mut out = $crate::PRINT_OUTPUT.lock().unwrap();
+        let _ = write!(out, "E:");
+        let _ = write!(out, $($arg)*);
+    }};
+}
+
+#[macro_export]
+macro_rules! test_eprintln {
+    ($($arg:tt)*) => {{
+        use std::fmt::Write as _;
+        let mut out = $crate::PRINT_OUTPUT.lock().unwrap();
+        let _ = write!(out, "EL:");
+        let _ = writeln!(out, $($arg)*);
+    }};
+}
+
 fn main() {
     static_l10n::debug_print_metadata!();
     static_l10n::lang!("zh-cn");
@@ -154,6 +196,22 @@ mod tests {
 
     #[test]
     fn explicit_lang_print_macros() {
+        assert!(static_l10n::l10n_print_in!("xx", "Hello, world!").is_err());
+        assert!(static_l10n::f16n_print_in!("xx", "Hello, {}!", "Rust").is_err());
+    }
+
+    #[test]
+    fn custom_print_macros() {
+        static_l10n::lang!("es");
+        PRINT_OUTPUT.lock().unwrap().clear();
+        static_l10n::l10n_print!("Hello, world!");
+        static_l10n::l10n_println!("Hello, world!");
+        static_l10n::l10n_eprint!("Hello, world!");
+        static_l10n::l10n_eprintln!("Hello, world!");
+        static_l10n::f16n_print!("Hello, {}!", "Rust");
+        static_l10n::f16n_println!("Hello, {}!", "Rust");
+        static_l10n::f16n_eprint!("Hello, {}!", "Rust");
+        static_l10n::f16n_eprintln!("Hello, {}!", "Rust");
         assert!(static_l10n::l10n_print_in!("es", "Hello, world!").is_ok());
         assert!(static_l10n::l10n_println_in!("es", "Hello, world!").is_ok());
         assert!(static_l10n::l10n_eprint_in!("es", "Hello, world!").is_ok());
@@ -162,8 +220,14 @@ mod tests {
         assert!(static_l10n::f16n_println_in!("es", "Hello, {}!", "Rust").is_ok());
         assert!(static_l10n::f16n_eprint_in!("es", "Hello, {}!", "Rust").is_ok());
         assert!(static_l10n::f16n_eprintln_in!("es", "Hello, {}!", "Rust").is_ok());
-        assert!(static_l10n::l10n_print_in!("xx", "Hello, world!").is_err());
-        assert!(static_l10n::f16n_print_in!("xx", "Hello, {}!", "Rust").is_err());
+        let out = PRINT_OUTPUT.lock().unwrap().clone();
+        assert_eq!(
+            out,
+            "P:¡Hola, mundo!PL:¡Hola, mundo!\nE:¡Hola, mundo!EL:¡Hola, mundo!\n\
+             P:¡Hola, Rust!PL:¡Hola, Rust!\nE:¡Hola, Rust!EL:¡Hola, Rust!\n\
+             P:¡Hola, mundo!PL:¡Hola, mundo!\nE:¡Hola, mundo!EL:¡Hola, mundo!\n\
+             P:¡Hola, Rust!PL:¡Hola, Rust!\nE:¡Hola, Rust!EL:¡Hola, Rust!\n"
+        );
     }
 
     #[test]

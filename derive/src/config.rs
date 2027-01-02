@@ -16,6 +16,10 @@ pub struct Config {
     pub base: String,
     pub langs: Vec<LangConfig>,
     pub import_alloc: bool,
+    pub print_macro: String,
+    pub println_macro: String,
+    pub eprint_macro: String,
+    pub eprintln_macro: String,
 }
 
 impl Config {
@@ -108,12 +112,37 @@ fn parse_metadata(cfg: &toml::Value) -> Result<Config, String> {
         None => false,
     };
 
+    let print_macro = parse_macro_path(cfg, "print_macro", "::std::print")?;
+    let println_macro = parse_macro_path(cfg, "println_macro", "::std::println")?;
+    let eprint_macro = parse_macro_path(cfg, "eprint_macro", "::std::eprint")?;
+    let eprintln_macro = parse_macro_path(cfg, "eprintln_macro", "::std::eprintln")?;
+
     Ok(Config {
         path,
         base,
         langs,
         import_alloc,
+        print_macro,
+        println_macro,
+        eprint_macro,
+        eprintln_macro,
     })
+}
+
+fn parse_macro_path(cfg: &toml::Value, key: &str, default: &str) -> Result<String, String> {
+    let value = match cfg.get(key) {
+        Some(value) => value
+            .as_str()
+            .ok_or_else(|| format!("`{key}` must be a string"))?,
+        None => default,
+    };
+    let path = value.trim().trim_end_matches('!').trim();
+    if path.is_empty() {
+        return Err(format!("`{key}` must not be empty"));
+    }
+    syn::parse_str::<syn::Path>(path)
+        .map_err(|err| format!("`{key}` must be a valid macro path: {err}"))?;
+    Ok(path.to_string())
 }
 
 fn validate_config(config: &mut Config) {
